@@ -15,6 +15,7 @@ internal sealed class LayoutResizeController(PanelLayoutState layout, Action app
     private readonly Func<Point?> _readCursor = readCursor ?? ReadCursor;
     private readonly HashSet<Window> _windows = [];
     private Window[] _interactiveWindows = [];
+    public event EventHandler? ResizeCompleted;
     // Sample input before layout/render so all affected windows can settle together.
     private readonly DispatcherTimer _timer = new(DispatcherPriority.Input)
         { Interval = TimeSpan.FromMilliseconds(16) };
@@ -42,11 +43,13 @@ internal sealed class LayoutResizeController(PanelLayoutState layout, Action app
 
     public void Cancel()
     {
+        var changed = _gesture is not null;
         var owner = _captureOwner; _captureOwner = null; _gesture = null;
         _lastPoint = null; _timer.Stop(); _timer.Tick -= Tick;
         var windows = _interactiveWindows; _interactiveWindows = [];
         foreach (var window in windows) NotifySizing(window, 0x232); // WM_EXITSIZEMOVE
         if (owner is not null) { owner.Cursor = null; if (owner.IsMouseCaptured) owner.ReleaseMouseCapture(); }
+        if (changed) ResizeCompleted?.Invoke(this, EventArgs.Empty);
     }
 
     private void Down(object sender, MouseButtonEventArgs e)

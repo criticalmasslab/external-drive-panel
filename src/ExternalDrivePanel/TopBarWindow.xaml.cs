@@ -22,7 +22,6 @@ public partial class TopBarWindow : Window
 
     public event EventHandler? SettingsRequested;
     public event EventHandler? RefreshRequested;
-
     protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
     {
         base.OnDpiChanged(oldDpi, newDpi);

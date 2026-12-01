@@ -188,7 +188,8 @@ public sealed class ItemContextMenuBuilder : IDisposable
 
     private async void OnKeyDown(object sender, KeyEventArgs e)
     {
-        if (_disposed || e.IsRepeat) return;
+        if (_disposed || e.Handled || e.IsRepeat || _owner is DrivePanelWindow { IsInlineRenaming: true }
+            || Keyboard.FocusedElement is TextBoxBase or PasswordBox) return;
         var command = Shortcut(e.Key, e.SystemKey, Keyboard.Modifiers);
         if (command is null) return;
         var view = _views.FirstOrDefault(view => view.IsVisible && view.IsKeyboardFocusWithin);

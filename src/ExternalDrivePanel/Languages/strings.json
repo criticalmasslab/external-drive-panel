@@ -466,8 +466,8 @@
   },
   {
     "Id": "L3EBEBE7BF0D718F5",
-    "Korean": "균등 분할 (고정)",
-    "English": "Equal sizes (fixed)"
+    "Korean": "균등 분할 (크기 유지)",
+    "English": "Equal split (keep sizes)"
   },
   {
     "Id": "LC60FF513CE9606D1",
@@ -2008,5 +2008,375 @@
     "Id": "Language",
     "Korean": "언어",
     "English": "Language"
+  },
+  {
+    "Id": "L2D2273A4E4898553",
+    "Korean": "iPhone / Apple USB 사진",
+    "English": "iPhone / Apple USB photos"
+  },
+  {
+    "Id": "L54EBF85217FD5C42",
+    "Korean": "삭제 잠김: 이 iPhone·iOS에서 실제 삭제 지원을 검증하지 않았습니다. iCloud 사진을 사용하면 삭제가 다른 기기에도 반영될 수 있습니다. iPhone에서 직접 확인해주세요.",
+    "English": "Deletion locked: deletion support has not been verified on this iPhone and iOS. With iCloud Photos, deletion may affect other devices. Check on your iPhone."
+  },
+  {
+    "Id": "LC47FCDE59EB9A4D2",
+    "Korean": "취소했습니다. 완료된 복사본은 유지됩니다.",
+    "English": "Cancelled. Completed copies are kept."
+  },
+  {
+    "Id": "L198780143CAA23E6",
+    "Korean": "접근이 거부되었습니다. iPhone 잠금을 해제하고 ‘이 컴퓨터를 신뢰’를 승인한 뒤 새로고침해주세요.",
+    "English": "Access denied. Unlock your iPhone, approve Trust This Computer, then refresh."
+  },
+  {
+    "Id": "L57BE5AD6C0CBC9A1",
+    "Korean": "장치 또는 파일에 접근하지 못했습니다. USB 연결·잠금·신뢰 승인과 저장 공간을 확인한 뒤 새로고침해주세요.",
+    "English": "Unable to access the device or file. Check USB, unlock, trust permission and free space, then refresh."
+  },
+  {
+    "Id": "LB5F069D69DD35E25",
+    "Korean": "장치 폴더 탐색 제한에 도달했습니다. 더 작은 폴더 단위로 복사해주세요.",
+    "English": "Device traversal limit reached. Copy a smaller folder."
+  },
+  {
+    "Id": "L7E3FD0B9D030E76E",
+    "Korean": "일부 장치 항목의 정보를 읽지 못했습니다.",
+    "English": "Could not read metadata for some device items."
+  },
+  {
+    "Id": "L17790858EB4B1B8D",
+    "Korean": "장치 제공 크기와 전송 크기가 다릅니다. 불완전 전송 또는 장치 변환 여부를 확인해주세요.",
+    "English": "Transferred size differs from device metadata. Check for an incomplete transfer or device conversion."
+  },
+  {
+    "Id": "L370D24E6163F8E05",
+    "Korean": "복사본 SHA-256 검증에 실패했습니다.",
+    "English": "SHA-256 verification of the copy failed."
+  },
+  {
+    "Id": "L6088C5703CC412BC",
+    "Korean": "목적지의 미완료 임시 파일을 정리하지 못했습니다.",
+    "English": "Could not remove an incomplete temporary file at the destination."
+  },
+  {
+    "Id": "L67E613722C809957",
+    "Korean": "저장 공간이 부족합니다.",
+    "English": "Not enough free space."
+  },
+  {
+    "Id": "LD56746995EAF6405",
+    "Korean": "상위 폴더",
+    "English": "Up"
+  },
+  {
+    "Id": "L8259F9D353516E60",
+    "Korean": "새로고침",
+    "English": "Refresh"
+  },
+  {
+    "Id": "L891A8A6C4323F079",
+    "Korean": "이전 페이지",
+    "English": "Previous page"
+  },
+  {
+    "Id": "L40FBAC76C13B2D8F",
+    "Korean": "다음 페이지",
+    "English": "Next page"
+  },
+  {
+    "Id": "L75D494AFF79FB1BC",
+    "Korean": "보기 전환",
+    "English": "Switch view"
+  },
+  {
+    "Id": "LC3D879925ED5CE82",
+    "Korean": "선택 복사…",
+    "English": "Copy selected…"
+  },
+  {
+    "Id": "L381E41130A727AD3",
+    "Korean": "현재 폴더 전체 백업…",
+    "English": "Back up current folder…"
+  },
+  {
+    "Id": "LDCB06BEB51A409A5",
+    "Korean": "미리보기",
+    "English": "Preview"
+  },
+  {
+    "Id": "LB604FAAF7167D0F4",
+    "Korean": "삭제 (잠김)",
+    "English": "Delete (locked)"
+  },
+  {
+    "Id": "LDCAF741F47181373",
+    "Korean": "iPhone에 추가…",
+    "English": "Add to iPhone…"
+  },
+  {
+    "Id": "L5FAE4DA049042951",
+    "Korean": "작업 취소",
+    "English": "Cancel operation"
+  },
+  {
+    "Id": "L3D185A685749BDA3",
+    "Korean": "전송 결과",
+    "English": "Transfer results"
+  },
+  {
+    "Id": "LDA2024101D14C509",
+    "Korean": "현재 페이지의 이름 검색",
+    "English": "Filter names on this page"
+  },
+  {
+    "Id": "LB0E1C9E30D29D93F",
+    "Korean": "현재 페이지 검색",
+    "English": "Filter this page"
+  },
+  {
+    "Id": "L15AFEA0DDFAAA96A",
+    "Korean": "장치 제공 날짜",
+    "English": "Device date"
+  },
+  {
+    "Id": "L6A7D6E5EB2AD8B31",
+    "Korean": "Windows에 노출된 미디어 폴더 기준입니다. iOS 앨범이 아닙니다. Live Photo의 사진·동영상은 별도 파일입니다. HEIC·HEVC 미리보기는 설치된 코덱에 따라 다릅니다.",
+    "English": "Shows media folders exposed to Windows, not iOS albums. Live Photo images and videos are separate files. HEIC and HEVC previews depend on installed codecs."
+  },
+  {
+    "Id": "L1BCC57E0CB5E07F6",
+    "Korean": "iPhone을 읽는 중입니다. 잠금 해제와 신뢰 승인을 확인해주세요.",
+    "English": "Reading iPhone. Check that it is unlocked and trusted."
+  },
+  {
+    "Id": "L4D687C41594C96D6",
+    "Korean": "{0}개 항목의 정보를 읽지 못했습니다. 연결과 잠금을 확인해주세요.",
+    "English": "Could not read metadata for {0} items. Check connection and unlock."
+  },
+  {
+    "Id": "L7D41E82F0656D695",
+    "Korean": "표시할 미디어가 없습니다. 잠금 해제·신뢰 승인·iCloud 원본 다운로드 상태를 확인해주세요.",
+    "English": "No media to show. Check unlock, trust permission and whether iCloud originals are downloaded."
+  },
+  {
+    "Id": "L4A8E58C467D453A2",
+    "Korean": "폴더를 열거나 파일을 선택해 복사할 수 있습니다.",
+    "English": "Open a folder or select files to copy."
+  },
+  {
+    "Id": "L35D9836F3C99637F",
+    "Korean": "iPhone 연결이 해제되었습니다. 다시 연결하고 새로고침해주세요.",
+    "English": "iPhone disconnected. Reconnect and refresh."
+  },
+  {
+    "Id": "L5E04E6B0BC3DC664",
+    "Korean": "크기가 불명확하거나 64 MiB보다 큰 파일은 먼저 원하는 드라이브에 복사한 뒤 미리보기해주세요.",
+    "English": "For files of unknown size or larger than 64 MiB, copy to your chosen drive first, then preview."
+  },
+  {
+    "Id": "LFEFAEF064FB41F50",
+    "Korean": "미리보기 파일을 준비하지 못했습니다.",
+    "English": "Could not prepare the preview file."
+  },
+  {
+    "Id": "L0E0184FB28046160",
+    "Korean": "선택한 파일만 임시로 읽었습니다. 미리보기를 닫으면 정리합니다. 장치의 전송 변환 여부는 확인되지 않았습니다.",
+    "English": "Only the selected file was read to temporary storage. It is cleaned up when the preview closes. Device conversion is unverified."
+  },
+  {
+    "Id": "LAFE341DD926BD85D",
+    "Korean": "복사할 PC 또는 외장 드라이브 폴더 선택",
+    "English": "Choose a PC or external-drive destination folder"
+  },
+  {
+    "Id": "LC86E3AD09F1CBFB0",
+    "Korean": "같은 이름이 있으면 별도 이름으로 모두 보존할까요?\n예: 둘 다 보존 / 아니요: 기존 항목 건너뛰기 / 취소: 중단\n장치가 제공한 바이트를 검증합니다. iPhone 원본 형식과 변환 여부는 보장하지 않습니다. 원본은 삭제하지 않습니다.",
+    "English": "Keep both files under separate names if a name already exists?\nYes: keep both / No: skip existing / Cancel: stop\nDevice-provided bytes are verified. Original iPhone format and conversion are unverified. Originals are never deleted."
+  },
+  {
+    "Id": "LCFD8E2187D5CC73C",
+    "Korean": "복사본 검증 {0}개 / 건너뜀 {1}개 / 실패 {2}개 / 취소 {3}. 원본 변환 여부·iCloud 동기화는 미확인. 전송 결과에서 상세 내용을 확인하세요.",
+    "English": "Verified copies {0} / skipped {1} / failed {2} / cancelled {3}. Original conversion and iCloud sync are unverified. See Transfer results for details."
+  },
+  {
+    "Id": "L70CA1DE0E5D950CF",
+    "Korean": "Verified: 장치 제공 바이트와 복사본의 크기·SHA-256 확인. 기기 원본 해시와 비교한 것은 아닙니다. 생략된 상세 결과 {0}건. 원본은 삭제하지 않았습니다.",
+    "English": "Verified: size and SHA-256 of the device-provided stream match the copy. This is not a comparison to a device-original hash. Detail rows omitted: {0}. Originals were not deleted."
+  },
+  {
+    "Id": "L4700B68DD922E9A6",
+    "Korean": "임시 미리보기 파일 정리가 지연되었습니다. 파일 사용을 마친 뒤 창을 다시 닫아주세요.",
+    "English": "Temporary preview cleanup is delayed. Finish using the file and close the window again."
+  },
+  {
+    "Id": "LF0F75355694A8A01",
+    "Korean": "사진·동영상 파일만 준비할 수 있습니다.",
+    "English": "Only photo and video files can be prepared."
+  },
+  {
+    "Id": "LD303FB696A048DD1",
+    "Korean": "iPhone에 사진 추가 준비",
+    "English": "Prepare photos for iPhone"
+  },
+  {
+    "Id": "L205816F17570FE91",
+    "Korean": "사진 추가는 Apple 공식 앱에서 마무리합니다",
+    "English": "Complete photo addition in the official Apple app"
+  },
+  {
+    "Id": "L704E2622C6FB2878",
+    "Korean": "1. 사진·동영상을 원하는 드라이브의 새 준비 폴더에 복사합니다.\n2. iCloud: 준비한 파일을 탐색기의 iCloud 사진으로 직접 끌어넣습니다.\n3. Apple 기기: 기기 → 사진에서 준비 폴더를 선택하고 직접 적용합니다.\n\niCloud 사진이 켜져 있으면 Apple 기기의 사진 동기화를 사용할 수 없습니다. 설정을 자동 변경하지 않습니다. 동기화 폴더나 선택을 변경하면 기존 동기화 사진이 기기에서 제거될 수 있습니다.",
+    "English": "1. Copy photos and videos to a new preparation folder on your chosen drive.\n2. iCloud: drag the prepared files into iCloud Photos in File Explorer yourself.\n3. Apple Devices: choose the preparation folder under Device > Photos, then apply yourself.\n\nPhoto syncing in Apple Devices is unavailable when iCloud Photos is on. Settings are not changed automatically. Changing sync folders or selections may remove previously synced photos from the device."
+  },
+  {
+    "Id": "LBF5F61E0220B4E06",
+    "Korean": "사진 선택·동기화 폴더 준비…",
+    "English": "Select photos and prepare sync folder…"
+  },
+  {
+    "Id": "LF8CE07C8C6768196",
+    "Korean": "iCloud 앱 / 사진 폴더 열기",
+    "English": "Open iCloud app / Photos folder"
+  },
+  {
+    "Id": "L9C32A987146E74B3",
+    "Korean": "Apple 기기 앱 열기",
+    "English": "Open Apple Devices"
+  },
+  {
+    "Id": "L81E53F23AC8B67B6",
+    "Korean": "iCloud 공식 안내",
+    "English": "Official iCloud guide"
+  },
+  {
+    "Id": "L1358341C3DC3EAD5",
+    "Korean": "Apple 기기 사진 동기화 안내",
+    "English": "Apple Devices photo syncing guide"
+  },
+  {
+    "Id": "LE66811A6848DA435",
+    "Korean": "작업 취소를 기다리는 중입니다. 정리 후 닫아주세요.",
+    "English": "Waiting for cancellation. Close after cleanup."
+  },
+  {
+    "Id": "L9C3ACC1CAEA1E979",
+    "Korean": "설치 탐지: iCloud {0} / Apple 기기 {1}. 로그인·사진 기능 활성화·동기화 완료는 확인하지 않았습니다.",
+    "English": "Installation detection: iCloud {0} / Apple Devices {1}. Sign-in, Photos activation and sync completion are unverified."
+  },
+  {
+    "Id": "L93B1707F1103433E",
+    "Korean": "발견",
+    "English": "Found"
+  },
+  {
+    "Id": "LDC0C487C9693A3F9",
+    "Korean": "미확인",
+    "English": "Unverified"
+  },
+  {
+    "Id": "LC4DD21006AEE6CA6",
+    "Korean": "설치 또는 사진 폴더를 확인하지 못했습니다. 공식 안내에서 설치·로그인·사진 기능을 확인해주세요.",
+    "English": "Could not locate the app or Photos folder. Check installation, sign-in and Photos in the official guide."
+  },
+  {
+    "Id": "LCD367E5234DE2209",
+    "Korean": "추가할 사진·동영상 선택",
+    "English": "Select photos and videos to add"
+  },
+  {
+    "Id": "L93756B0F1A176DAE",
+    "Korean": "준비 폴더를 만들 PC 또는 외장 드라이브 선택",
+    "English": "Choose a PC or external drive for the preparation folder"
+  },
+  {
+    "Id": "L983080353B51FE08",
+    "Korean": "동기화 준비: 검증 {0}개 / 실패 {1}개 / 취소 {2}\n폴더: {3}\n아직 iPhone에 추가하거나 iCloud에 업로드하지 않았습니다. 공식 앱에서 직접 완료하고 기기에서 확인해주세요.",
+    "English": "Sync preparation: verified {0} / failed {1} / cancelled {2}\nFolder: {3}\nNothing has been added to iPhone or uploaded to iCloud. Finish in the official app and check on your device."
+  },
+  {
+    "Id": "L0985AFE85CD4191C",
+    "Korean": "자동 연결 알림을 등록하지 못했습니다. 새로고침으로 다시 확인해주세요.",
+    "English": "Could not register device notifications. Use Refresh to check again."
+  },
+  {
+    "Id": "LACAD09F41A974357",
+    "Korean": "이름 확장자 {0} / 데이터 헤더 {1}. 장치 전송 변환 및 iPhone 원본과의 동일 여부는 미확인.",
+    "English": "Filename extension {0} / data header {1}. Device conversion and identity with the iPhone original are unverified."
+  },
+  {
+    "Id": "L9EE2AEC33F671BC6",
+    "Korean": " · 모든 페이지 검색 (하위 폴더 제외)",
+    "English": " · Searching all pages (excluding subfolders)"
+  },
+  {
+    "Id": "L7740F62D4136B8FD",
+    "Korean": " · 아래로 스크롤하면 더 읽습니다.",
+    "English": " · Scroll down to load more."
+  },
+  {
+    "Id": "L9334E9FBF78D01E1",
+    "Korean": " · 표시/탐색 한도에 도달했습니다. 검색 범위를 줄여주세요.",
+    "English": " · Display or scan limit reached. Narrow your search."
+  },
+  {
+    "Id": "L2734E99EAD858F0F",
+    "Korean": "USB 연결 · 용량 정보 없음",
+    "English": "USB connected · Capacity unavailable"
+  },
+  {
+    "Id": "L5CAEEE8B20A35090",
+    "Korean": "USB 연결 해제 · 용량 정보 없음",
+    "English": "USB disconnected · Capacity unavailable"
+  },
+  {
+    "Id": "L572779D703F32825",
+    "Korean": "기기 홈",
+    "English": "Device home"
+  },
+  {
+    "Id": "LF9EC6E7E80980A9A",
+    "Korean": "이 장치에서는 지원하지 않는 작업입니다.",
+    "English": "This operation is unsupported on this device."
+  },
+  {
+    "Id": "LBE37307A239A5E73",
+    "Korean": "작업을 중지했습니다. 현재까지 읽은 결과만 표시합니다.",
+    "English": "Stopped. Only results read so far are shown."
+  },
+  {
+    "Id": "LB1D3D26E77A4A417",
+    "Korean": "현재 폴더 · {0:N0}개 표시 / {1:N0}개 확인 / 읽기 실패 {2:N0}개",
+    "English": "Current folder · {0:N0} shown / {1:N0} examined / {2:N0} unreadable"
+  },
+  {
+    "Id": "L3DFC043A46BAFCAC",
+    "Korean": "현재 폴더를 읽는 중… 하위 폴더는 검색하지 않습니다.",
+    "English": "Reading current folder… Subfolders are excluded."
+  },
+  {
+    "Id": "L637023209702D8A3",
+    "Korean": "현재 폴더의 모든 페이지 검색 (하위 폴더 제외)",
+    "English": "Search all pages in the current folder (excluding subfolders)"
+  }
+  ,{
+    "Id": "L_PORTABLE_PERFORMANCE_SAVE",
+    "Korean": "읽기 성능 진단 저장…",
+    "English": "Save read performance diagnostics…"
+  }
+  ,{
+    "Id": "L_PORTABLE_DRAG_FILES_ONLY",
+    "Korean": "사진·동영상 파일만 드래그할 수 있습니다. 폴더는 전체 백업을 사용해주세요.",
+    "English": "Drag photo or video files only. Use whole-folder backup for folders."
+  },
+  {
+    "Id": "L_PORTABLE_DRAG_PROVIDED",
+    "Korean": "외부 대상 스트림 제공 {0}/{1}개 · 실패 {2} · 취소 {3}. 목적지 파일 검증은 대상 프로그램이 담당합니다.",
+    "English": "Streams provided to external target {0}/{1} · failed {2} · cancelled {3}. The target application is responsible for destination file verification."
+  }
+  ,{
+    "Id": "L_EQUAL_SIZES_RESET",
+    "Korean": "균등 크기로 재설정",
+    "English": "Reset to equal sizes"
   }
 ]

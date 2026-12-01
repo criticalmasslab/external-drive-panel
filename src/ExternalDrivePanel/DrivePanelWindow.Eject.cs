@@ -14,6 +14,7 @@ public partial class DrivePanelWindow
         if (_ejectSuspended) return;
         _ejectSuspended = true; _enabledBeforeEject = IsEnabled;
         IsEnabled = false; _searchClosed = true;
+        if (IsPortable) { await PreparePortableShutdownAsync(); return; }
         _favoriteMonitor.Suspend(); _fileCommands.Suspend();
         _suspendedPreviews = DescendantPreviews(ContentArea).ToArray();
         foreach (var preview in _suspendedPreviews) preview.Suspend();
@@ -25,6 +26,7 @@ public partial class DrivePanelWindow
         _ejectSuspended = false;
         if (!IsVisible) { _suspendedPreviews = []; return; }
         _searchClosed = false;
+        if (IsPortable) { IsEnabled = _enabledBeforeEject; UpdatePortableControls(); return; }
         void Restore(Action resume)
         {
             try { resume(); } catch (Exception ex) { DiagnosticLog.Record("eject.panel.resume.failed", ex); }

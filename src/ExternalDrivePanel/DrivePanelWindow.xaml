@@ -87,8 +87,9 @@
                     <Button x:Name="DriveTitleButton" Style="{StaticResource ChromeButton}" Width="Auto" Height="Auto" Margin="0,0,4,0" Padding="2,0"
                             HorizontalContentAlignment="Stretch" VerticalAlignment="Stretch" Click="DriveTitleButton_OnClick"
                             ToolTip="{Binding Text, ElementName=TitleText}">
+                        <DockPanel><local:SymbolIcon x:Name="DeviceTypeIcon" Kind="Phone" Width="16" Height="16" Margin="0,0,5,0" Visibility="Collapsed"/>
                         <TextBlock x:Name="TitleText" Foreground="White" FontSize="13" TextAlignment="Left" VerticalAlignment="Center"
-                                   FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                   FontWeight="SemiBold" TextTrimming="CharacterEllipsis" /></DockPanel>
                     </Button>
                     <StackPanel x:Name="HeaderNavigation" Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                             <Button x:Name="BackButton" Style="{StaticResource ChromeButton}" ToolTip="{local:Translate L2DF06869205B07FE}" Click="BackButton_OnClick"><local:SymbolIcon Kind="Back" /></Button>
@@ -96,7 +97,7 @@
                             <Button x:Name="UpButton" Style="{StaticResource ChromeButton}" ToolTip="{local:Translate L3FD4BDBE77C71CEA}" Click="UpButton_OnClick"><local:SymbolIcon Kind="Up" /></Button>
                             <Button x:Name="HomeButton" Style="{StaticResource ChromeButton}" ToolTip="{local:Translate LF8E7D07DC57D063A}" Click="HomeButton_OnClick"><local:SymbolIcon x:Name="HomeIcon" Kind="Home" /></Button>
                             <Button x:Name="AddFavoritesButton" Style="{StaticResource ChromeButton}" ToolTip="{local:Translate L7EEF3E5D202CA3FE}" Click="AddFavoritesButton_OnClick"><local:SymbolIcon Kind="Favorite" /></Button>
-                            <Button Style="{StaticResource ChromeButton}" ToolTip="{local:Translate L15C88A10A595B2D4}" Click="EjectButton_OnClick"><local:SymbolIcon Kind="Eject" /></Button>
+                            <Button x:Name="EjectButton" Style="{StaticResource ChromeButton}" ToolTip="{local:Translate L15C88A10A595B2D4}" Click="EjectButton_OnClick"><local:SymbolIcon Kind="Eject" /></Button>
                             <Border Width="1" Margin="2,4" Background="#FF607084" />
                             <Button x:Name="ViewModeButton" Style="{StaticResource ChromeButton}" AutomationProperties.Name="{local:Translate L6E63E8AA759C28A5}" Click="ViewModeButton_OnClick"><local:SymbolIcon x:Name="ViewModeIcon" Kind="Grid" /></Button>
                     </StackPanel>
@@ -149,7 +150,7 @@
                         <TextBlock x:Name="SearchStatusText" FontSize="11" Foreground="#FF526174" TextWrapping="Wrap" VerticalAlignment="Center" />
                     </DockPanel>
                 </Border>
-                <ListBox x:Name="FavoriteItemsList" Grid.Row="1" BorderThickness="0" Background="Transparent" SelectionMode="Extended" ScrollViewer.CanContentScroll="False"
+                <local:PanelListBox x:Name="FavoriteItemsList" Grid.Row="1" BorderThickness="0" Background="Transparent" SelectionMode="Extended" ScrollViewer.CanContentScroll="False"
                          FocusVisualStyle="{x:Null}"
                          ItemContainerStyle="{StaticResource IconTile}"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"
@@ -163,18 +164,18 @@
                         <DataTemplate>
                             <StackPanel ToolTip="{Binding Path}">
                                 <local:FilePreview FilePath="{Binding Path}" FallbackGlyph="{Binding Icon}" PreviewEnabled="{DynamicResource ShowFilePreviews}" GlyphSize="{DynamicResource IconGlyphSize}" Width="{DynamicResource IconGlyphHeight}" Height="{DynamicResource IconGlyphHeight}" HorizontalAlignment="Center" />
-                                <TextBlock Style="{StaticResource ItemCaption}" Text="{Binding Name}" />
+                                <TextBlock Style="{StaticResource ItemCaption}" Text="{Binding Name}" local:InlineRenameController.IsNameLabel="True" />
                             </StackPanel>
                         </DataTemplate>
                     </ListBox.ItemTemplate>
-                </ListBox>
+                </local:PanelListBox>
 
                 <TextBlock x:Name="EmptyFavoritesMessage" Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center"
                            IsHitTestVisible="False" Panel.ZIndex="1"
                            Margin="24" TextAlignment="Center" TextWrapping="Wrap" Foreground="#FF68717C"
                            Text="{local:Translate L079DF040CB1BD8A9}" />
 
-                <ListBox x:Name="IconItemsList" Grid.Row="1" Visibility="Collapsed" BorderThickness="0" Background="Transparent" SelectionMode="Extended" ScrollViewer.CanContentScroll="False"
+                <local:PanelListBox x:Name="IconItemsList" Grid.Row="1" Visibility="Collapsed" BorderThickness="0" Background="Transparent" SelectionMode="Extended" ScrollViewer.CanContentScroll="False"
                          FocusVisualStyle="{x:Null}"
                          ItemContainerStyle="{StaticResource IconTile}"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"
@@ -190,13 +191,13 @@
                                     <local:FilePreview FilePath="{Binding FullPath}" FallbackGlyph="{Binding Icon}" PreviewEnabled="{DynamicResource ShowFilePreviews}" GlyphSize="{DynamicResource IconGlyphSize}" />
                                     <local:SymbolIcon Style="{StaticResource FavoriteBadge}" />
                                 </Grid>
-                                <TextBlock Style="{StaticResource ItemCaption}" Text="{Binding Name}" />
+                                <TextBlock Style="{StaticResource ItemCaption}" Text="{Binding Name}" local:InlineRenameController.IsNameLabel="True" />
                             </StackPanel>
                         </DataTemplate>
                     </ListBox.ItemTemplate>
-                </ListBox>
+                </local:PanelListBox>
 
-                <DataGrid x:Name="DetailsGrid" Grid.Row="1" Visibility="Collapsed" AutoGenerateColumns="False"
+                <local:PanelDataGrid x:Name="DetailsGrid" Grid.Row="1" Visibility="Collapsed" AutoGenerateColumns="False"
                           RowHeight="{x:Static local:PanelListMetrics.RowHeight}" ColumnHeaderHeight="{x:Static local:PanelListMetrics.HeaderHeight}"
                           FocusVisualStyle="{x:Null}"
                           SelectionMode="Extended" SelectionUnit="FullRow" VirtualizingPanel.ScrollUnit="Pixel"
@@ -240,7 +241,7 @@
                                     <Grid Width="24" Height="24"><local:FilePreview FilePath="{Binding FullPath}" FallbackGlyph="{Binding Icon}" PreviewEnabled="{DynamicResource ShowFilePreviews}" GlyphSize="16" />
                                         <local:SymbolIcon Style="{StaticResource FavoriteBadge}" Width="9" Height="9" />
                                     </Grid>
-                                    <TextBlock Grid.Column="1" Text="{Binding Name}" TextAlignment="Left" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Grid.Column="1" Text="{Binding Name}" TextAlignment="Left" HorizontalAlignment="Left" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" local:InlineRenameController.IsNameLabel="True" />
                                 </Grid>
                             </DataTemplate></DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
@@ -252,7 +253,7 @@
                                             ElementStyle="{StaticResource RightDetailsText}" HeaderStyle="{StaticResource RightDetailsHeader}" />
                         <DataGridTextColumn x:Name="SearchLocationColumn" Header="{local:Translate L6C0B9DD710AB0FDE}" Binding="{Binding DirectoryPath}" Width="2*" CanUserSort="False" Visibility="Collapsed" />
                     </DataGrid.Columns>
-                </DataGrid>
+                </local:PanelDataGrid>
             </Grid>
             </AdornerDecorator>
         </Grid>

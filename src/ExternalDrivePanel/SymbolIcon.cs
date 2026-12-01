@@ -43,6 +43,8 @@ public sealed class SymbolIcon : Control
     private static readonly IReadOnlyDictionary<string, Geometry> Shapes = new Dictionary<string, string>
     {
         ["Back"] = "M19,12 H5 M11,6 L5,12 11,18",
+        ["Phone"] = "M7,2 H17 Q19,2 19,4 V20 Q19,22 17,22 H7 Q5,22 5,20 V4 Q5,2 7,2 Z M10,5 H14 M11,19 H13",
+        ["Folder"] = "M3,7 V4 H10 L13,7 H21 V20 H3 Z M3,9 H21",
         ["Forward"] = "M5,12 H19 M13,6 L19,12 13,18",
         ["Refresh"] = "M20,9 A8,8 0 1 0 20,15 M20,4 V9 H15",
         ["Up"] = "M12,20 V4 M6,10 L12,4 18,10",

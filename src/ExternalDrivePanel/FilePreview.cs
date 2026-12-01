@@ -22,7 +22,8 @@ public sealed class FilePreview : Grid
     private CancellationTokenSource? _request;
     private string? _requestKey;
     private bool _suspended;
-    public void Suspend() { _suspended = true; Cancel(); _requestKey = null; }
+    private PortableThumbnail? _portablePreview;
+    public void Suspend() { _suspended = true; Cancel(); _requestKey = null; if (_portablePreview is not null) _portablePreview.PreviewEnabled = false; }
     public void Resume() { if (!_suspended) return; _suspended = false; Refresh(); }
 
     public FilePreview()
@@ -31,6 +32,7 @@ public sealed class FilePreview : Grid
         Children.Add(_fallback); Children.Add(_image);
         RenderOptions.SetBitmapScalingMode(_image, BitmapScalingMode.HighQuality);
         Loaded += (_, _) => Refresh();
+        DataContextChanged += (_, _) => Refresh();
         IsVisibleChanged += (_, _) => Refresh();
         Unloaded += (_, _) => { _requestKey = null; Cancel(); _image.Source = null; };
         SizeChanged += (_, _) => Refresh();
@@ -40,6 +42,17 @@ public sealed class FilePreview : Grid
     private void Cancel() { _request?.Cancel(); _request?.Dispose(); _request = null; }
     private async void Refresh()
     {
+        if (DataContext is FileSystemEntry { PortableItem: { } item } && Window.GetWindow(this) is DrivePanelWindow { PortableMediaSource: { } portableSource })
+        {
+            Cancel(); _image.Source = null; _fallback.Visibility = Visibility.Collapsed;
+            if (_portablePreview is null) { _portablePreview = new PortableThumbnail(); Children.Add(_portablePreview); }
+            _portablePreview.Cache = ((DrivePanelWindow)Window.GetWindow(this)).PortableThumbnails;
+            _portablePreview.GlyphSize = GlyphSize;
+            _portablePreview.Visibility = Visibility.Visible; _portablePreview.Item = item; _portablePreview.Source = portableSource;
+            _portablePreview.PreviewEnabled = PreviewEnabled && !_suspended;
+            return;
+        }
+        if (_portablePreview is not null) { _portablePreview.PreviewEnabled = false; _portablePreview.Visibility = Visibility.Collapsed; }
         _fallback.Text = FallbackGlyph; _fallback.FontSize = GlyphSize;
         if (_suspended || !PreviewEnabled || !IsLoaded || !IsVisible || ActualWidth <= 0 || ActualHeight <= 0)
         {

@@ -12,6 +12,17 @@ public sealed class AppConfig
     public bool NotifyNewDrive { get; set; } = true;
     public List<string> DriveOrder { get; set; } = [];
     public List<string> IgnoredDrives { get; set; } = [];
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public FixedPanelSizeProfiles? FixedPanelSizes { get; set; }
+}
+
+// Version 1 extension: older readers ignore this optional field. Separate direction profiles.
+public sealed class FixedPanelSizeProfiles
+{
+    public Dictionary<string, double> Horizontal { get; set; } = [];
+    public Dictionary<string, double> Vertical { get; set; } = [];
+    public Dictionary<string, double> For(SplitDirection direction) => direction == SplitDirection.Horizontal ? Horizontal : Vertical;
+    public FixedPanelSizeProfiles Clone() => new() { Horizontal = new(Horizontal), Vertical = new(Vertical) };
 }
 
 public sealed class GlobalViewConfig

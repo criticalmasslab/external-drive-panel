@@ -21,6 +21,7 @@ public sealed class QuickPreviewController : IDisposable
     }
     private async void KeyDown(object sender, KeyEventArgs e)
     {
+        if (_owner is DrivePanelWindow { IsInlineRenaming: true }) return;
         if (_disposed || e.Handled || e.IsRepeat || e.Key != Key.Space || Keyboard.Modifiers != ModifierKeys.None
             || Keyboard.FocusedElement is TextBoxBase or PasswordBox) return;
         var view = _views.FirstOrDefault(view => view.IsVisible && view.IsKeyboardFocusWithin);
@@ -60,7 +61,7 @@ public sealed class QuickPreviewController : IDisposable
     }
     private async void SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_disposed || CurrentWindow is null || sender is not Selector { IsVisible: true } view) return;
+        if (PanelItemSelection.IsUpdating || _disposed || CurrentWindow is null || sender is not Selector { IsVisible: true } view) return;
         var (items, index) = Snapshot(view);
         if (items.Count != 0 && !CurrentWindow.HasItems(items, index)) await CurrentWindow.ShowItemsAsync(items, index);
     }

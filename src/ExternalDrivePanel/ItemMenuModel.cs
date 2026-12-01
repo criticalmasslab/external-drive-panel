@@ -12,7 +12,7 @@ public sealed record ItemMenuTarget(string Path, bool IsDirectory)
     {
         FavoriteItem favorite => new(favorite.Path, favorite.IsDirectory),
         FavoriteDetailsRow row => new(row.FullPath, row.IsDirectory),
-        FileSystemEntry entry => new(entry.FullPath, entry.IsDirectory),
+        FileSystemEntry { PortableItem: null } entry => new(entry.FullPath, entry.IsDirectory),
         _ => null
     };
 }

@@ -18,11 +18,13 @@ internal static class Program
         Directory.CreateDirectory(folder);
         try
         {
+            FixedSizingTests.Model(folder);
             var snapshots = Enumerable.Range(1, 3).Select(i => new DriveSnapshot((uint)i,
                 Directory.CreateDirectory(Path.Combine(folder, "drive" + i)).FullName + Path.DirectorySeparatorChar,
                 "Resize test " + i, DriveType.Removable)).ToArray();
             var store = new ConfigStore(Path.Combine(folder, "config.json"));
             var config = new AppConfig { NotifyNewDrive = false, DriveOrder = ["1", "2", "3"] };
+            if (args.Contains("--fixed")) config.Zone.ResponsivePanels = false;
             foreach (var snapshot in snapshots)
             {
                 var favorites = new List<FavoriteConfig>();
@@ -125,6 +127,7 @@ internal static class Program
                     foreach (var source in sources) source.RemoveHook(countPositions);
                     Require(positionMessages == 0, "unchanged geometry produces zero native resize/repaint messages");
                     await TestContinuousResize(app, top, panels.Values.ToArray());
+                    await FixedSizingTests.AppBehavior(app, store, () => snapshots, next => snapshots = next);
                     Exception? applyError = null;
                     _ = app.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(() =>
                     {

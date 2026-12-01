@@ -60,7 +60,7 @@ public sealed class PanelRevealWindow : Window
             var ownPopup = false;
             for (var depth = 0; owner != 0 && depth < 8; depth++, owner = GetWindow(owner, 4))
                 if (owner == handle) { ownPopup = true; break; }
-            if (!ownPopup && IsWindowVisible(window) && !IsIconic(window)
+            if (!ownPopup && IsWindowVisible(window) && !IsIconic(window) && !PanelRevealService.IsClickThroughLayeredWindow(window)
                 && (DwmGetWindowAttribute(window, 14, out var cloaked, sizeof(int)) != 0 || cloaked == 0)
                 && GetWindowRect(window, out var other)
                 && other.Left < bounds.Right && other.Right > bounds.Left && other.Top < bounds.Bottom && other.Bottom > bounds.Top)

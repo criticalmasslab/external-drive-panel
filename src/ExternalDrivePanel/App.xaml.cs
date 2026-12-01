@@ -58,9 +58,10 @@ public partial class App : Application
 
     public App() : this(new ConfigStore()) { }
 
-    public App(ConfigStore configStore, Func<IReadOnlyList<DriveSnapshot>>? snapshotProvider = null, AutoUpdateService? updates = null, IUpdateDialogs? updateDialogs = null, EjectService? ejectService = null, bool development = false, DeviceReconnectService? reconnectService = null)
+    public App(ConfigStore configStore, Func<IReadOnlyList<DriveSnapshot>>? snapshotProvider = null, AutoUpdateService? updates = null, IUpdateDialogs? updateDialogs = null, EjectService? ejectService = null, bool development = false, DeviceReconnectService? reconnectService = null, IPortableMediaSource? portableSource = null)
     {
         _configStore = configStore;
+        _portableSource = portableSource ?? new WpdMediaSource(); _customPortableSource = portableSource is not null;
         _ejectService = ejectService ?? new EjectService();
         _reconnectService = reconnectService ?? new DeviceReconnectService();
         _snapshotProvider = snapshotProvider ?? _driveService.SnapshotDrives;
@@ -142,12 +143,14 @@ public partial class App : Application
         }
         PanelActivation.Attach(_topBar, PanelWindows);
         _resizeController = new LayoutResizeController(_panelLayout, RepositionWindows);
+        _resizeController.ResizeCompleted += (_, _) => ScheduleSave();
         _resizeController.Attach(_topBar);
         _topBar.SettingsRequested += TopBar_OnSettingsRequested;
         _topBar.RefreshRequested += async (_, _) => await RefreshDrivesAsync();
         MainWindow = _topBar;
         RepositionWindows(); // Save physical bounds before the first HWND becomes visible.
         _topBar.Show();
+        StartPortableMedia();
 
         _pollTimer.Tick += PollTimer_OnTick;
         _pollTimer.Start();
@@ -170,6 +173,7 @@ public partial class App : Application
                 key => { if (!_exitRequested && _coordinator.ToggleHidden(key)) RegistrationChanged(); },
                 UnregisterDrive, ExitApplication);
             AddMaintenanceMenu(contextMenu);
+            AddPortableMediaMenu(contextMenu);
         };
         contextMenu.Closed += (_, _) => ScheduleNoticePump();
 
@@ -266,7 +270,8 @@ public partial class App : Application
         ScheduleNoticePump();
     }
 
-    private IEnumerable<Window> PanelWindows() => _panels.Values.Cast<Window>()
+    private IEnumerable<DrivePanelWindow> DevicePanels() => _panels.Values.Concat(_portableWindows.Values);
+    private IEnumerable<Window> PanelWindows() => DevicePanels().Cast<Window>()
         .Concat(new Window?[] { _topBar, _updateBar }.OfType<Window>());
 
     private void RestorePanels()
@@ -393,14 +398,16 @@ public partial class App : Application
         var monitor = monitors[Math.Clamp(_zoneSettings.MonitorIndex, 0, monitors.Count - 1)];
         var cell = _layoutCalculator.CalculateCell(monitor, _zoneSettings);
         var panels = _coordinator.RegisteredOrder.Select(key => uint.Parse(key, System.Globalization.CultureInfo.InvariantCulture))
-            .Where(serial => _panels.ContainsKey(serial)).Select(serial => _panels[serial]).ToList();
+            .Where(serial => _panels.ContainsKey(serial)).Select(serial => _panels[serial]).Concat(_portableWindows.Values).ToList();
         if (!_layoutPanels.SequenceEqual(panels))
         {
             _resizeController.Cancel();
-            _panelLayout.ResetDistribution();
+            if (_zoneSettings.ResponsivePanels) _panelLayout.ResetDistribution();
             _layoutPanels = panels.ToArray();
         }
-        _panelLayout.Configure(cell, panels.Select(panel => panel.FavoriteLayoutProfile).ToArray(), _zoneSettings.SplitDirection, _zoneSettings.ResponsivePanels);
+        var keys = panels.Select(panel => panel.IsPortable ? panel.PortableLayoutKey : "volume:" + _panels.First(pair => pair.Value == panel).Key).ToArray();
+        var fixedSizes = _zoneSettings.ResponsivePanels ? null : (_config.FixedPanelSizes ??= new()).For(_zoneSettings.SplitDirection);
+        _panelLayout.Configure(cell, panels.Select(panel => panel.FavoriteLayoutProfile).ToArray(), _zoneSettings.SplitDirection, _zoneSettings.ResponsivePanels, keys, fixedSizes);
         using var placementBatch = PhysicalWindowPlacement.BeginBatch();
         _topBar.SetPlacement(_layoutCalculator.CalculateTopBar(_panelLayout.Cell));
         var rectangles = _panelLayout.Panels();
@@ -423,9 +430,12 @@ public partial class App : Application
         }
 
         var settingsWindow = new ZoneSettingsWindow(_zoneSettings, monitors) { Owner = _topBar };
+        var savedSizes = _config.FixedPanelSizes?.Clone();
+        settingsWindow.EqualSizesResetRequested += (_, _) => { _panelLayout.ResetFixedSizes(); RepositionWindows(); ScheduleSave(); };
         if (_development) settingsWindow.DisableStartupForDevelopment();
         settingsWindow.SettingsSaved += (_, _) => { ResetManualLayout(); ScheduleSave(); };
-        if (_topBar is not null) DialogActivation.Show(_topBar, () => settingsWindow.ShowDialog());
+        if (_topBar is not null && DialogActivation.Show(_topBar, () => settingsWindow.ShowDialog()) == false)
+        { _config.FixedPanelSizes = savedSizes; ResetManualLayout(); ScheduleSave(); }
         ScheduleNoticePump();
     }
 
@@ -438,7 +448,7 @@ public partial class App : Application
 
     private void ViewSettings_OnChanged(object? sender, EventArgs e)
     {
-        foreach (var panel in _panels.Values)
+        foreach (var panel in DevicePanels())
         {
             panel.ApplyGlobalViewSettings();
         }
@@ -449,7 +459,7 @@ public partial class App : Application
     private void ViewSettings_OnViewModeApplied(object? sender, EventArgs e)
     {
         PanelViewPolicy.ApplyGlobally(_config, _viewSettings.ViewMode);
-        foreach (var panel in _panels.Values) panel.ClearViewModeOverride();
+        foreach (var panel in DevicePanels()) panel.ClearViewModeOverride();
     }
 
     private void ScheduleSave()
@@ -499,6 +509,8 @@ public partial class App : Application
         try
         {
             await FileOperationRegistry.WaitForIdleAsync();
+            await Task.WhenAll(_portableWindows.Values.Concat(_portableRetiring).ToArray().Select(window => window.PrepareForShutdownAsync()));
+            if (_portableSource is IPortableDeviceLifecycle portableLifecycle) await portableLifecycle.ShutdownAsync();
             await Task.WhenAll(_panels.Values.Select(panel => panel.PrepareForShutdownAsync()));
             if (update)
             {
@@ -523,6 +535,7 @@ public partial class App : Application
                 panel.Close();
             }
             _panels.Clear();
+            foreach (var window in _portableWindows.Values.ToArray()) window.Close();
             _updateBar?.CloseForShutdown(); _updateBar = null;
 
             if (_topBar is not null)
@@ -560,6 +573,7 @@ public partial class App : Application
         if (_isHelperProcess) { base.OnExit(e); return; }
         _pollTimer.Stop();
         _saveTimer.Stop();
+        _portableMonitor?.Dispose(); _portableMonitor = null;
         _config.GlobalView = _viewSettings.Capture();
         if (!_updateArmed) _configStore.Save(_config); // Update preflight already flushed; do not delay the updater's exit timeout with another disk write.
         _updates.UpdateReady -= Updates_OnReady;

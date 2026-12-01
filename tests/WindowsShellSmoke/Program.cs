@@ -15,6 +15,9 @@ internal static class Program
         var root = Path.Combine(Path.GetTempPath(), "ExternalDeskPanel-Shell-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
         var folder = Directory.CreateDirectory(Path.Combine(root, "한글 폴더")).FullName;
+        if (args.Contains("--rename-height-interactive")) Directory.CreateDirectory(Path.Combine(root, InlineRenameTests.LongFolderName));
+        if (args.Contains("--rename-icon-interactive"))
+            for (var i = 0; i < 12; i++) Directory.CreateDirectory(Path.Combine(root, $"{i:00}_" + InlineRenameTests.LongFolderName));
         var file = Path.Combine(root, "메모.txt");
         File.WriteAllText(file, "shell test");
         File.WriteAllBytes(Path.Combine(root, "이미지.png"), Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII="));
@@ -24,13 +27,44 @@ internal static class Program
         {
             var panel = new DrivePanelWindow(root, "Windows shell smoke", new GlobalViewSettings(), new EjectService());
             panel.Width = 760; panel.Height = 620; panel.Title = "Windows shell smoke";
-            panel.ShowInTaskbar = args.Contains("--interactive");
-            panel.ShowActivated = args.Contains("--interactive");
+            panel.ShowInTaskbar = args.Contains("--interactive") || args.Contains("--rename-interactive") || args.Contains("--rename-height-interactive") || args.Contains("--rename-icon-interactive");
+            panel.ShowActivated = panel.ShowInTaskbar;
+            if (args.Contains("--rename-interactive")) panel.Title = "Inline rename GUI fixture";
+            if (args.Contains("--rename-height-interactive"))
+            {
+                panel.Title = "Inline rename height GUI fixture";
+                typeof(DrivePanelWindow).GetMethod("SetPanelViewMode", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(panel, [GlobalViewMode.Details]);
+            }
             panel.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            if (args.Contains("--rename-icon-interactive"))
+            {
+                panel.Title = "Inline rename Icon bounds GUI fixture";
+                panel.ResizeMode = ResizeMode.CanResize;
+                typeof(DrivePanelWindow).GetMethod("SetPanelViewMode", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(panel, [GlobalViewMode.Icon]);
+                var lastState = "";
+                var trace = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
+                trace.Tick += (_, _) =>
+                {
+                    var commands = typeof(DrivePanelWindow).GetField("_fileCommands", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(panel)!;
+                    var controller = commands.GetType().GetProperty("InlineRename", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(commands)!;
+                    var editing = controller.GetType().GetProperty("IsEditing", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(controller);
+                    var focused = System.Windows.Input.Keyboard.FocusedElement as FrameworkElement;
+                    var state = $"GUI state editing={editing}; focus={focused?.GetType().Name}/{focused?.Name}; active={panel.IsActive}";
+                    if (state != lastState) { Console.WriteLine(state); lastState = state; }
+                };
+                panel.Closed += (_, _) => trace.Stop(); trace.Start();
+            }
             typeof(DrivePanelWindow).GetMethod("NavigateTo", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(panel, [root, true]);
             panel.Show();
-            if (args.Contains("--interactive")) { panel.Closed += (_, _) => app.Shutdown(); return; }
-            try { await Test(panel, root, folder, file, !args.Contains("--no-clipboard")); }
+            if (panel.ShowInTaskbar) { panel.Closed += (_, _) => app.Shutdown(); return; }
+            try
+            {
+                await InlineRenameTests.IconBoundsAsync(panel, root);
+                if (args.Contains("--icon-bounds-only")) return;
+                await InlineRenameTests.HeightAsync(panel, root);
+                if (!args.Contains("--height-only")) await InlineRenameTests.Run(panel, root);
+                if (!args.Contains("--inline-only") && !args.Contains("--height-only")) await Test(panel, root, folder, file, !args.Contains("--no-clipboard"));
+            }
             catch (Exception ex) { Console.Error.WriteLine(ex); result = 1; }
             finally { panel.Close(); app.Shutdown(); }
         }));

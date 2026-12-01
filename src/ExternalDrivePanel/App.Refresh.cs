@@ -6,12 +6,13 @@ public partial class App
 {
     private async Task RefreshDrivesAsync()
     {
+        _portableMonitor?.Refresh();
         if (_isExiting || _exitRequested || DeviceTransitionInProgress || _topBar is not { IsEnabled: true } bar) return;
-        if (_panels.Values.Any(panel => !panel.IsEnabled))
+        if (DevicePanels().Any(panel => !panel.IsEnabled))
         { ShowNotification(Localization.T("열려 있는 파일 작업 대화상자를 닫은 뒤 새로고침해주세요."), false); return; }
         _driveRefreshInProgress = true; _exitRequested = true; _snapshotRevision++;
         _pollTimer.Stop(); bar.IsEnabled = false;
-        var panels = _panels.Values.ToArray();
+        var panels = DevicePanels().ToArray();
         foreach (var panel in panels) panel.IsEnabled = false;
         var footer = _updateBar; var footerEnabled = footer?.IsEnabled == true;
         if (footer is not null) footer.IsEnabled = false;
@@ -45,6 +46,8 @@ public partial class App
                 finally
                 {
                     _pollTimer.Start();
+                    _portableMonitor?.Refresh();
+                    foreach (var phone in _portableWindows.Values.ToArray()) _ = phone.RefreshPortableAsync();
                     if (_updates.IsReady) Updates_OnReady(this, EventArgs.Empty);
                     ScheduleNoticePump();
                 }

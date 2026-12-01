@@ -10,5 +10,9 @@ foreach ($project in $projects) {
         dotnet run --project $project.FullName -c Release
     }
     if ($LASTEXITCODE -ne 0) { throw ("Test failed: " + $project.Name) }
+    if ($project.Name -eq 'PortableMediaSmoke') {
+        dotnet run --project $project.FullName -c Release --no-build -- --integration
+        if ($LASTEXITCODE -ne 0) { throw 'Test failed: PortableMediaSmoke integrated panels' }
+    }
 }
 Write-Host ("PASS: {0} smoke projects. Clipboard tests included: {1}" -f @($projects).Count, $IncludeClipboard.IsPresent)

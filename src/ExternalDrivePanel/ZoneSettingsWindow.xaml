@@ -56,6 +56,8 @@
                     <RadioButton x:Name="ResponsivePanelsRadio" Content="{local:Translate L32BD4116FDC55089}" GroupName="PanelSizing" Checked="Option_OnChanged" />
                 </UniformGrid>
                 <TextBlock Text="{local:Translate L5EC5D3006B413810}" Style="{StaticResource SettingsHint}" FontSize="11" Margin="0,5,0,0" />
+                <Button x:Name="EqualSizesResetButton" Content="{local:Translate L_EQUAL_SIZES_RESET}" HorizontalAlignment="Left" Margin="0,6,0,0" Padding="8,3"
+                        IsEnabled="{Binding IsChecked, ElementName=EqualPanelsRadio}" Click="EqualSizesReset_OnClick" />
                 <Border Style="{StaticResource SettingsSeparator}" />
                 <Grid Margin="0,0,0,5"><Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                     <TextBlock Text="{local:Translate LB06021D1B074D336}" Style="{StaticResource SettingsSection}" VerticalAlignment="Center" />

@@ -173,7 +173,7 @@ internal static partial class Program
         Require(equalBounds.All(rect => rect.Height == 500), "fixed mode ignores unequal content");
         equal.Configure(cell, Profiles(100, 1), SplitDirection.Vertical, responsive: false);
         Require(equal.Panels().SequenceEqual(equalBounds), "content changes do not affect fixed mode");
-        Require(equal.HitTest(cell.X + 20, equalBounds[1].Y) is null, "fixed mode disables divider resize");
+        Require(equal.HitTest(cell.X + 20, equalBounds[1].Y)?.Boundary == 0, "fixed mode allows divider resize");
         Require(equal.HitTest(cell.X, cell.Y + 20)?.Edges == ResizeEdges.Left, "fixed mode keeps outer resize");
         var resize = equal.Begin(new(ResizeEdges.Right | ResizeEdges.Bottom), 0, 0);
         equal.Drag(resize, 100, 100);

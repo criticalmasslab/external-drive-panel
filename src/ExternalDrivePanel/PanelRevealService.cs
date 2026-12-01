@@ -60,7 +60,7 @@ public sealed class PanelRevealService : IDisposable
                 var visible = IsWindowVisible(current);
                 var onDesktop = DwmGetWindowAttribute(current, 14, out var cloaked, sizeof(int)) != 0 || cloaked == 0;
                 if (isPanel && visible && onDesktop) panelOnCurrentDesktop = true;
-                if (current != buttonHandle && visible && onDesktop && !IsIconic(current))
+                if (current != buttonHandle && visible && onDesktop && !IsIconic(current) && !IsClickThroughLayeredWindow(current))
                 {
                     if (DwmGetWindowAttributeRect(current, 9, out var rect, Marshal.SizeOf<NativeRect>()) != 0) GetWindowRect(current, out rect);
                     if (rect.Right > rect.Left && rect.Bottom > rect.Top)
@@ -91,6 +91,11 @@ public sealed class PanelRevealService : IDisposable
     }
     private void Hide() { _delay.Update(false, _clock.Elapsed); _button?.Hide(); }
     public void Dispose() { if (_disposed) return; _disposed = true; _timer.Stop(); _button?.Close(); _button = null; }
+
+    // Layered + transparent windows pass mouse input to windows underneath.
+    // Treating accessibility/recording overlays as blockers creates a raise loop.
+    internal static bool IsClickThroughLayeredWindow(nint window) => (GetWindowLongPtrW(window, -20).ToInt64() & 0x80020) == 0x80020;
+    [DllImport("user32.dll")] private static extern nint GetWindowLongPtrW(nint window, int index);
 
     [StructLayout(LayoutKind.Sequential)] private struct NativeRect { public int Left, Top, Right, Bottom; }
     [DllImport("user32.dll")] private static extern nint GetTopWindow(nint window);

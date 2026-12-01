@@ -28,6 +28,29 @@ public partial class QuickPreviewWindow : Window
     public int PdfPageIndex => _page;
     public int PdfPageCount => _pdf?.PageCount ?? 0;
     public Task CurrentLoad { get; private set; } = Task.CompletedTask;
+    public Func<int, Task>? ExternalNavigation { get; set; }
+    public string? ExternalLocation { get; set; }
+    public void CancelExternalLoad()
+    {
+        Cancel(ref _loadRequest); Cancel(ref _pageRequest); _loadVersion++;
+        ReleasePdf(); StopMedia(); PreviewImage.Source = null; TextPreview.Clear(); _items = [];
+        OpenInAppButton.IsEnabled = false;
+    }
+    public void SetExternalPosition(string location, string position, bool previous, bool next)
+    {
+        FilePathText.Text = location; FilePathText.ToolTip = location; FilePosition.Text = position;
+        PreviousFileButton.IsEnabled = previous; NextFileButton.IsEnabled = next;
+    }
+    public async Task ShowExternalNoticeAsync(string name, string notice)
+    {
+        Cancel(ref _loadRequest); Cancel(ref _pageRequest); _loadVersion++;
+        ReleasePdf(); StopMedia(); PreviewImage.Source = null; TextPreview.Clear(); _items = [];
+        await Task.WhenAll(_pending.ToArray()); await _pdfCleanup;
+        if (_closed) return;
+        FileTitle.Text = name; FilePathText.Text = ""; FilePosition.Text = "";
+        LoadingMessage.Visibility = Visibility.Collapsed; OpenInAppButton.IsEnabled = false;
+        ShowInformation(null, () => notice);
+    }
     public bool HasItems(IReadOnlyList<ItemMenuTarget> items, int index) => _index == index && _items.SequenceEqual(items);
 
     public QuickPreviewWindow()
@@ -109,7 +132,7 @@ public partial class QuickPreviewWindow : Window
         _loadRequest = new CancellationTokenSource(); var token = _loadRequest.Token;
         var target = _items[_index];
         FileTitle.Text = Path.GetFileName(Path.TrimEndingDirectorySeparator(target.Path));
-        FilePathText.Text = target.Path; FilePathText.ToolTip = target.Path;
+        FilePathText.Text = ExternalLocation ?? target.Path; FilePathText.ToolTip = ExternalLocation ?? target.Path;
         FilePosition.Text = $"{_index + 1} / {_items.Count}";
         PreviousFileButton.IsEnabled = _index > 0; NextFileButton.IsEnabled = _index + 1 < _items.Count;
         PreviewImage.Source = null; TextPreview.Clear();
@@ -269,7 +292,11 @@ public partial class QuickPreviewWindow : Window
     private void Close_OnClick(object sender, RoutedEventArgs e) => Close();
     private void PreviousFile_OnClick(object sender, RoutedEventArgs e) => MoveFile(-1);
     private void NextFile_OnClick(object sender, RoutedEventArgs e) => MoveFile(1);
-    private void MoveFile(int delta) { if (_index + delta >= 0 && _index + delta < _items.Count) _ = ShowItemsAsync(_items, _index + delta); }
+    private void MoveFile(int delta)
+    {
+        if (ExternalNavigation is { } navigate) { _ = navigate(delta); return; }
+        if (_index + delta >= 0 && _index + delta < _items.Count) _ = ShowItemsAsync(_items, _index + delta);
+    }
     private void PreviousPage_OnClick(object sender, RoutedEventArgs e) => _ = NavigatePdfAsync(_page - 1);
     private void NextPage_OnClick(object sender, RoutedEventArgs e) => _ = NavigatePdfAsync(_page + 1);
     private void ZoomIn_OnClick(object sender, RoutedEventArgs e) { _zoom = Math.Min(8, _zoom * 1.25); FitImage(); }
@@ -286,6 +313,7 @@ public partial class QuickPreviewWindow : Window
     {
         if (e.IsRepeat || Keyboard.Modifiers != ModifierKeys.None) { base.OnPreviewKeyDown(e); return; }
         if (e.Key is Key.Escape or Key.Space) { e.Handled = true; Close(); return; }
+        if (ExternalNavigation is not null && e.Key is Key.Left or Key.Right) { e.Handled = true; MoveFile(e.Key == Key.Left ? -1 : 1); return; }
         if (e.Key == Key.Enter) { e.Handled = true; OpenInApp_OnClick(this, new()); return; }
         if (e.Key is Key.Up or Key.Down && !TextPreview.IsKeyboardFocusWithin) { e.Handled = true; MoveFile(e.Key == Key.Up ? -1 : 1); return; }
         if (_pdf is not null && e.Key is Key.Left or Key.Right) { e.Handled = true; _ = NavigatePdfAsync(_page + (e.Key == Key.Left ? -1 : 1)); return; }

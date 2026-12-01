@@ -127,6 +127,10 @@ public sealed class ConfigStore
             || config.DriveOrder.Concat(config.IgnoredDrives).Any(serial => !uint.TryParse(serial, out _)))
             throw new JsonException(Localization.T("지원하지 않거나 올바르지 않은 설정 형식입니다."));
         var zone = config.Zone;
+        if (config.FixedPanelSizes is { } sizes && new[] { sizes.Horizontal, sizes.Vertical }.Any(profile => profile is null || profile.Count > 128
+            || profile.Any(pair => pair.Key.Length > 100 || !(pair.Key.StartsWith("volume:", StringComparison.Ordinal) || pair.Key.StartsWith("phone:", StringComparison.Ordinal))
+                || !double.IsFinite(pair.Value) || pair.Value is <= 0 or > 1000000)))
+            throw new JsonException("Invalid fixed panel size profile.");
         if (zone.MonitorIndex < 0 || zone.GridCols is < 1 or > 50 || zone.GridRows is < 1 or > 50
             || zone.CellCol < 0 || zone.CellCol >= zone.GridCols || zone.CellRow < 0 || zone.CellRow >= zone.GridRows
             || !Enum.IsDefined(zone.SplitDirection)

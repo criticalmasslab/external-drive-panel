@@ -10,3 +10,4 @@ venv/
 bin/
 obj/
 tools/velopack/
+.history-backups/

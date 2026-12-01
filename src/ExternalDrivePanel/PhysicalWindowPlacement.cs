@@ -154,11 +154,16 @@ internal sealed class PhysicalWindowPlacement
         if (message == 0x46 && !_firstRenderComplete && _pending is { } rectangle)
         {
             var position = Marshal.PtrToStructure<WindowPosition>(lParam);
-            position.X = checked((int)Math.Round(rectangle.X)); position.Y = checked((int)Math.Round(rectangle.Y));
-            position.Width = Math.Max(1, checked((int)Math.Round(rectangle.X + rectangle.Width)) - position.X);
-            position.Height = Math.Max(1, checked((int)Math.Round(rectangle.Y + rectangle.Height)) - position.Y);
-            position.Flags = (position.Flags & ~3u) | SwpNoActivate;
-            Marshal.StructureToPtr(position, lParam, false);
+            // Initial SHOW needs geometry, but a pure Z-order repair must remain
+            // SWP_NOMOVE|SWP_NOSIZE even before WPF raises ContentRendered.
+            if ((position.Flags & 0x40) != 0 || (position.Flags & 3) != 3)
+            {
+                position.X = checked((int)Math.Round(rectangle.X)); position.Y = checked((int)Math.Round(rectangle.Y));
+                position.Width = Math.Max(1, checked((int)Math.Round(rectangle.X + rectangle.Width)) - position.X);
+                position.Height = Math.Max(1, checked((int)Math.Round(rectangle.Y + rectangle.Height)) - position.Y);
+                position.Flags = (position.Flags & ~3u) | SwpNoActivate;
+                Marshal.StructureToPtr(position, lParam, false);
+            }
         }
         return IntPtr.Zero;
     }

@@ -11,6 +11,8 @@ internal static class Program
 {
     [STAThread] private static int Main(string[] args)
     {
+        if (args.Length == 3 && args[0] is "--probe-installed-ui" or "--public-installed-upgrade")
+            return InstalledUpdateUi.Run(args);
         if (args.Length == 0)
         {
             foreach (var scenario in new[] { "cancel", "restart", "failure", "save-failure", "no-drives" })

@@ -7,6 +7,10 @@ on:
       version:
         description: 'Existing project version (for example 1.0.0)'
         required: true
+      validate_only:
+        description: 'Build and verify an isolated upgrade without publishing'
+        type: boolean
+        default: false
 permissions:
   contents: write
 concurrency:
@@ -49,6 +53,12 @@ jobs:
       - name: Build installer and feed
         shell: pwsh
         run: ./scripts/Publish-Installer.ps1 -Version $env:RELEASE_VERSION
+      - name: Validate package and v1.0.9 feed compatibility
+        shell: pwsh
+        run: |
+          ./scripts/Test-ReleasePackage.ps1 -Version $env:RELEASE_VERSION
+          dotnet run --project tests/UpdateLogicSmoke -c Release -- --feed "dist/releases/$env:RELEASE_VERSION"
+          if ($LASTEXITCODE -ne 0) { throw 'Candidate feed/download validation failed.' }
       - name: Upgrade previous installation, restart, preserve settings, fresh install and uninstall
         shell: pwsh
         env:
@@ -66,7 +76,12 @@ jobs:
           $installed = Join-Path $env:LOCALAPPDATA 'ExternalDrivePanel'
           $installedExe = Join-Path $installed 'current/ExternalDrivePanel.exe'
           $previousVersion = $previousTag -replace '^v', ''
+          "PREVIOUS_VERSION=$previousVersion" >> $env:GITHUB_ENV
+          "PREVIOUS_SETUP=$(Join-Path $previousDirectory 'ExternalDrivePanel-win-Setup.exe')" >> $env:GITHUB_ENV
           if ((Get-Item -LiteralPath $installedExe).VersionInfo.FileVersion -ne "$previousVersion.0") { throw 'Baseline installed version mismatch.' }
+          dotnet run --project tests/UpdatePromptSmoke -c Release -- --probe-installed-ui $installed $previousVersion
+          if ($LASTEXITCODE -ne 0) { throw 'Disposable original app/UI access probe failed; stop before publication.' }
+          Get-Process ExternalDrivePanel -ErrorAction SilentlyContinue | Where-Object { $_.Path -ieq $installedExe } | Stop-Process
           dotnet run --project tests/UpdateLogicSmoke -c Release -- --apply-installed $installed $previousVersion "dist/releases/$env:RELEASE_VERSION"
           if ($LASTEXITCODE -ne 0) { throw 'Real update harness failed.' }
           $deadline = [DateTime]::UtcNow.AddSeconds(120)
@@ -97,6 +112,8 @@ jobs:
           if (!$process.WaitForExit(120000) -or $process.ExitCode -ne 0) { throw 'Silent uninstallation failed or timed out.' }
           if (Test-Path -LiteralPath (Join-Path $installed 'current/ExternalDrivePanel.exe')) { throw 'Installed files remain after uninstall.' }
       - name: Publish GitHub Release
+        id: publish
+        if: inputs.validate_only != true
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -107,3 +124,27 @@ jobs:
           $assets = Get-ChildItem "dist/releases/$env:RELEASE_VERSION" -File | Where-Object { $_.Extension -in @('.exe', '.nupkg', '.json', '.txt') -or $_.Name -like 'RELEASES*' }
           gh release create $tag --target $env:GITHUB_SHA --title "External Drive Panel $env:RELEASE_VERSION" --notes-file RELEASE-NOTES.md --latest @($assets.FullName)
           if ($LASTEXITCODE -ne 0) { throw 'Release publication failed.' }
+      - name: Verify real public in-app update from previous installer
+        id: public_upgrade
+        if: inputs.validate_only != true
+        shell: pwsh
+        run: |
+          $installed = Join-Path $env:LOCALAPPDATA 'ExternalDrivePanel'
+          $process = Start-Process -FilePath $env:PREVIOUS_SETUP -ArgumentList '--silent' -PassThru -WindowStyle Hidden
+          if (!$process.WaitForExit(120000) -or $process.ExitCode -ne 0) { throw 'Public upgrade baseline installation failed.' }
+          dotnet run --project tests/UpdatePromptSmoke -c Release -- --public-installed-upgrade $installed $env:PREVIOUS_VERSION
+          if ($LASTEXITCODE -ne 0) { throw 'Original installed app public update/confirmation/restart verification failed.' }
+          dotnet run --project tests/UpdateLogicSmoke -c Release -- --github https://github.com/criticalmasslab/external-drive-panel
+          if ($LASTEXITCODE -ne 0) { throw 'Unauthenticated public feed/download verification failed.' }
+          Get-Process ExternalDrivePanel -ErrorAction SilentlyContinue | Where-Object { $_.Path -ieq (Join-Path $installed 'current/ExternalDrivePanel.exe') } | Stop-Process
+      - name: Withdraw update from stable discovery if public validation failed
+        if: failure() && steps.publish.outcome == 'success'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release edit "v$env:RELEASE_VERSION" --prerelease --latest=false
+          if ($LASTEXITCODE -ne 0) { throw 'Failed to withdraw unverified release from stable discovery.' }
+          gh release edit "v$env:PREVIOUS_VERSION" --latest
+          if ($LASTEXITCODE -ne 0) { throw 'Failed to restore previous stable release.' }
+          throw 'Public upgrade verification failed. Candidate marked prerelease, previous stable restored. Deployment incomplete.'

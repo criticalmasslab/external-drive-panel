@@ -70,9 +70,14 @@ internal static class Program
         var bounds = new LayoutRect(monitor.Left + 100, monitor.Top + 100, 300, 220);
         var panel = Fixture("Panel fixture"); var cover = Fixture("Cover fixture");
         PanelRevealService? service = null;
+        Window? transparentOverlay = null;
         try
         {
             Place(panel, bounds); Place(cover, bounds); cover.Activate();
+            // The first WPF render may apply DIP dimensions after Show(). Test
+            // native occlusion thresholds only after the fixture HWNDs settle.
+            await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            Place(panel, bounds); Place(cover, bounds);
             var reveals = 0;
             service = new PanelRevealService(() => [panel], () => bounds, () =>
             { reveals++; cover.Hide(); panel.Topmost = false; PanelActivation.Raise(panel, [panel]); }, ownForeground: () => false);
@@ -97,6 +102,14 @@ internal static class Program
             Require(helper.Topmost && !helper.ShowInTaskbar && !helper.ShowActivated && cover.IsActive, "helper stays accessible without stealing focus");
             GetWindowRect(new WindowInteropHelper(helper).Handle, out var rect);
             Require(rect.Right <= monitor.Right - 12 && rect.Bottom <= monitor.Bottom - 12 && rect.Right - rect.Left == 44, "helper is above taskbar inside work area");
+            var geometryOnRaise = 0;
+            var revealSource = HwndSource.FromHwnd(new WindowInteropHelper(helper).Handle);
+            IntPtr ObserveRaise(IntPtr hwnd, int message, IntPtr wp, IntPtr lp, ref bool handled)
+            {
+                if (message == 0x46 && (Marshal.PtrToStructure<WindowPosition>(lp).Flags & 3) != 3) geometryOnRaise++;
+                return IntPtr.Zero;
+            }
+            revealSource.AddHook(ObserveRaise);
             var blocker = Fixture("Later topmost window fixture");
             try
             {
@@ -116,7 +129,19 @@ internal static class Program
                 Require(restored.Left == rect.Left && restored.Top == rect.Top && restored.Right == rect.Right && restored.Bottom == rect.Bottom,
                     "topmost repair keeps helper position and 44px size");
             }
-            finally { blocker.Close(); }
+            finally { blocker.Close(); revealSource.RemoveHook(ObserveRaise); }
+            Require(geometryOnRaise == 0, "Z-order-only repair preserves NOMOVE/NOSIZE before first ContentRendered");
+            // Closing the covering HWND can restore WPF's owner/topmost order once.
+            // Finish that transition before measuring repeated unchanged polling.
+            await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            service.Check();
+            transparentOverlay = new Window { Title = "Click-through layered fixture", WindowStyle = WindowStyle.None,
+                ResizeMode = ResizeMode.NoResize, AllowsTransparency = true, Background = Brushes.Transparent,
+                ShowActivated = false, ShowInTaskbar = false, Topmost = true, Width = 64, Height = 64 };
+            transparentOverlay.Show();
+            var overlayHandle = new WindowInteropHelper(transparentOverlay).Handle;
+            SetWindowLongPtrW(overlayHandle, -20, new nint(GetWindowLongPtrW(overlayHandle, -20).ToInt64() | 0x20));
+            Place(transparentOverlay, new(rect.Left - 10, rect.Top - 10, 64, 64));
             var positionChanges = 0;
             IntPtr CountPositionChanges(IntPtr window, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
             { if (message == 0x47) positionChanges++; return IntPtr.Zero; }
@@ -132,11 +157,12 @@ internal static class Program
             await Task.Delay(900); service.Check();
             Require(service.IsButtonVisible, "native 41px edge still needs helper");
             Place(cover, bounds with { Width = 258 });
+            Place(transparentOverlay, bounds);
             await Task.Delay(80); service.Check();
             Require(!service.IsButtonVisible, "native 42px edge hides helper");
-            Console.WriteLine("PASS native: occlusion detection, delayed topmost/no-focus helper, placement and reveal click.");
+            Console.WriteLine("PASS native: occlusion detection, delayed topmost/no-focus helper, placement, reveal click, click-through layered overlays.");
         }
-        finally { service?.Dispose(); cover.Close(); panel.Close(); }
+        finally { transparentOverlay?.Close(); service?.Dispose(); cover.Close(); panel.Close(); }
     }
     private static Window Fixture(string title)
     {
@@ -181,8 +207,11 @@ internal static class Program
         return false;
     }
     [DllImport("user32.dll")] private static extern nint GetWindow(nint handle, uint relation);
+    [DllImport("user32.dll")] private static extern nint GetWindowLongPtrW(nint handle, int index);
+    [DllImport("user32.dll")] private static extern nint SetWindowLongPtrW(nint handle, int index, nint value);
     [DllImport("user32.dll")] private static extern nint GetForegroundWindow();
     [StructLayout(LayoutKind.Sequential)] private struct NativeRect { public int Left, Top, Right, Bottom; }
+    [StructLayout(LayoutKind.Sequential)] private struct WindowPosition { public nint Window, After; public int X, Y, Width, Height; public uint Flags; }
     [DllImport("user32.dll")] private static extern bool GetWindowRect(nint handle, out NativeRect rect);
     [DllImport("user32.dll")] private static extern bool SetWindowPos(nint handle, nint after, int x, int y, int width, int height, uint flags);
 }

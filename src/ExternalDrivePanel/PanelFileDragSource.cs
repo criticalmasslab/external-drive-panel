@@ -48,10 +48,11 @@ internal sealed class PanelFileDragSource : IDisposable
     private object? _deferredSelection;
     private string[] _dragPaths = [];
     private bool _dragging, _disposed;
+    internal PanelItemSelection Selection { get; }
 
     public PanelFileDragSource(Window owner, string root, Action refresh, params Selector[] views)
     {
-        _owner = owner; _root = root; _refresh = refresh; _views = views;
+        _owner = owner; _root = root; _refresh = refresh; _views = views; Selection = new(views);
         foreach (var view in views)
         {
             view.PreviewMouseLeftButtonDown += Down; view.PreviewMouseMove += Move; view.PreviewMouseLeftButtonUp += Up;
@@ -63,31 +64,20 @@ internal sealed class PanelFileDragSource : IDisposable
     private void Down(object sender, MouseButtonEventArgs e)
     {
         _anchor = null; _deferredSelection = null; _dragPaths = [];
-        if (e.ClickCount != 1 || e.OriginalSource is not DependencyObject source) return;
+        if (e.ClickCount != 1 || e.OriginalSource is not DependencyObject source || (Keyboard.Modifiers & ModifierKeys.Alt) != 0) return;
         var item = DragDropService.FindTarget(source).Container?.DataContext;
         if (item is null) return;
         var view = (Selector)sender; _anchor = e.GetPosition(view);
-        var selected = ItemContextMenuBuilder.SelectedItems(view);
-        if (Keyboard.Modifiers == ModifierKeys.None)
-        {
-            var previous = selected.Cast<object>().ToArray();
-            view.Focus();
-            selected.Clear(); foreach (var entry in previous) selected.Add(entry);
-            if (selected.Contains(item)) _deferredSelection = item;
-            else { selected.Clear(); view.SelectedItem = item; }
-            // Native ListBox drag-selection must not change the source as the pointer crosses another item.
-            e.Handled = true;
-        }
-        var target = ItemMenuTarget.FromItem(item);
+        _deferredSelection = Selection.PointerDown(view, item, Keyboard.Modifiers);
+        e.Handled = true;
         var paths = ItemContextMenuBuilder.SelectedTargets(view).Select(entry => entry.Path);
-        _dragPaths = PanelTransferPolicy.Sources(selected.Contains(item) ? paths
-            : (Keyboard.Modifiers & ModifierKeys.Control) != 0 ? paths.Append(target!.Path) : [target!.Path]);
+        _dragPaths = PanelTransferPolicy.Sources(paths);
     }
     private void Up(object sender, MouseButtonEventArgs e)
     {
         if (_deferredSelection is { } item && !_dragging)
         {
-            var view = (Selector)sender; ItemContextMenuBuilder.SelectedItems(view).Clear(); view.SelectedItem = item;
+            Selection.PointerUp((Selector)sender, item);
         }
         _anchor = null; _deferredSelection = null;
     }
@@ -115,6 +105,7 @@ internal sealed class PanelFileDragSource : IDisposable
     public void Dispose()
     {
         _disposed = true;
+        Selection.Dispose();
         foreach (var view in _views) { view.PreviewMouseLeftButtonDown -= Down; view.PreviewMouseMove -= Move; view.PreviewMouseLeftButtonUp -= Up; }
     }
 }

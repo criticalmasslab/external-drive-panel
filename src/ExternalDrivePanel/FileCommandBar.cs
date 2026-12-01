@@ -27,6 +27,8 @@ internal sealed class FileCommandBar : IDisposable
     private bool _validSelection, _shareSelection, _mutableSelection;
     private int _refreshScheduled;
     public Action<IReadOnlyList<string>>? DeletedPaths { get; set; }
+    public Func<string, string, Task>? RenamedPath { get; set; }
+    internal InlineRenameController InlineRename { get; }
 
     public FileCommandBar(Window owner, Func<IReadOnlyList<ItemMenuTarget>> selection, Func<string> destination,
         Action refresh, Selector[] views)
@@ -58,12 +60,13 @@ internal sealed class FileCommandBar : IDisposable
         create.Click += (_, _) => { menu.IsOpen = true; };
         _owner.PreviewKeyDown += KeyDown;
         _refreshTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
-        _refreshTimer.Tick += (_, _) => { _refreshTimer.Stop(); Interlocked.Exchange(ref _refreshScheduled, 0); if (!_disposed && !_suspended) { _refresh(); Update(); } };
+        _refreshTimer.Tick += (_, _) => { if (_busy || InlineRename?.IsEditing == true) return; _refreshTimer.Stop(); Interlocked.Exchange(ref _refreshScheduled, 0); if (!_disposed && !_suspended) { _refresh(); Update(); } };
         _timer = new DispatcherTimer(TimeSpan.FromMilliseconds(500), DispatcherPriority.Background, (_, _) => Update(false), owner.Dispatcher);
+        InlineRename = new(owner, () => !_disposed && !_busy && !_suspended, RenameSingleAsync, views);
         Update();
     }
 
-    private void SelectionChanged(object sender, SelectionChangedEventArgs e) => Update();
+    private void SelectionChanged(object sender, SelectionChangedEventArgs e) { if (!PanelItemSelection.IsUpdating) Update(); }
     public void RefreshState() => Update();
     private static bool HasClipboardFiles()
     {
@@ -118,6 +121,7 @@ internal sealed class FileCommandBar : IDisposable
 
     private async void KeyDown(object sender, KeyEventArgs e)
     {
+        if (InlineRename.IsEditing) return;
         if (e.Handled || e.IsRepeat || Keyboard.FocusedElement is TextBoxBase) return;
         if (!_views.Any(view => view.IsKeyboardFocusWithin) && !_owner.IsKeyboardFocusWithin) return;
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
@@ -141,6 +145,8 @@ internal sealed class FileCommandBar : IDisposable
     public async Task ExecuteAsync(PanelFileCommand command, IReadOnlyList<ItemMenuTarget> targets)
     {
         if (_disposed || _busy) return;
+        if (command == PanelFileCommand.Rename && targets.Count == 1 && InlineRename.BeginSelection(targets)) return;
+        InlineRename.Cancel();
         var paths = targets.Select(item => item.Path).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         var destination = _destination();
         if (command is PanelFileCommand.Paste or PanelFileCommand.NewFolder or PanelFileCommand.NewText or PanelFileCommand.WindowsNewMenu
@@ -229,6 +235,7 @@ internal sealed class FileCommandBar : IDisposable
 
     public void Suspend()
     {
+        InlineRename.Cancel();
         _suspended = true; _timer.Stop(); _refreshTimer.Stop();
         _watcher?.Dispose(); _watcher = null; _watched = null; Interlocked.Exchange(ref _refreshScheduled, 0);
     }
@@ -240,8 +247,37 @@ internal sealed class FileCommandBar : IDisposable
     public void Dispose()
     {
         _disposed = true;
+        InlineRename.Dispose();
         _timer.Stop(); _refreshTimer.Stop(); _watcher?.Dispose();
         _owner.PreviewKeyDown -= KeyDown;
         foreach (var view in _views) view.SelectionChanged -= SelectionChanged;
+    }
+
+    internal async Task<bool> RenameSingleAsync(ItemMenuTarget target, string name)
+    {
+        if (_disposed || _busy || _suspended) return false;
+        ShellFileOperations.ValidateName(name);
+        var parent = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(target.Path))
+            ?? throw new IOException(Localization.T("드라이브 루트의 이름은 여기서 바꿀 수 없습니다."));
+        if (!(target.IsDirectory ? Directory.Exists(target.Path) : File.Exists(target.Path))) throw new FileNotFoundException(Localization.T("항목을 찾을 수 없습니다. 새로고침해주세요."));
+        var renamed = Path.Combine(parent, name);
+        if (string.Equals(target.Path, renamed, StringComparison.Ordinal)) return true;
+        if (!string.Equals(target.Path, renamed, StringComparison.OrdinalIgnoreCase) && (File.Exists(renamed) || Directory.Exists(renamed)))
+            throw new IOException(Localization.T("같은 이름의 파일 또는 폴더가 이미 있습니다. 다른 이름을 입력해주세요."));
+        _busy = true; Update();
+        try
+        {
+            if (!target.IsDirectory && !string.Equals(Path.GetExtension(name), Path.GetExtension(target.Path), StringComparison.OrdinalIgnoreCase)
+                && DialogActivation.Show(_owner, () => MessageBox.Show(_owner, Localization.T("확장자를 바꾸면 파일을 열지 못할 수 있습니다. 변경할까요?"), Localization.T("확장자 변경"),
+                    MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No)) != MessageBoxResult.Yes) return false;
+            if (!await ShellFileOperations.RenameAsync(new WindowInteropHelper(_owner).Handle, [target.Path], name)) return false;
+            _refreshTimer.Stop(); Interlocked.Exchange(ref _refreshScheduled, 0);
+            if (!_disposed)
+            {
+                if (RenamedPath is { } changed) await changed(target.Path, renamed); else _refresh();
+            }
+            return true;
+        }
+        finally { _busy = false; if (!_disposed) Update(); }
     }
 }

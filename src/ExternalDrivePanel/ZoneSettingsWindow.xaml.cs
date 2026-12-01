@@ -71,6 +71,8 @@ public partial class ZoneSettingsWindow : Window
     }
 
     public event EventHandler? SettingsSaved;
+    public event EventHandler? EqualSizesResetRequested;
+    private void EqualSizesReset_OnClick(object sender, RoutedEventArgs e) => EqualSizesResetRequested?.Invoke(this, EventArgs.Empty);
     public void DisableStartupForDevelopment()
     {
         _developmentStartup = true;

@@ -24,17 +24,17 @@ public partial class DrivePanelWindow : Window, IEjectParticipant
             return new(LayoutItemCount, EffectiveViewMode == GlobalViewMode.Details,
                 (double)Resources["IconTileWidth"], (double)Resources["IconTileHeight"], dpi.DpiScaleX, dpi.DpiScaleY,
                 list.Padding.Left + list.Padding.Right,
-                _contentMode == PanelContentMode.Search ? SearchStatus.DesiredSize.Height : 0);
+                IsPortable || _contentMode == PanelContentMode.Search ? SearchStatus.DesiredSize.Height : 0);
         }
     }
     public event EventHandler? LayoutMetricsChanged;
-    private readonly DragDropService _dragDrop;
-    private readonly ItemContextMenuBuilder _itemMenus;
-    private readonly MarqueeSelection[] _marquee;
-    private readonly FileCommandBar _fileCommands;
-    private readonly PanelFileDragSource _fileDrag;
-    private readonly FavoriteFileMonitor _favoriteMonitor;
-    private readonly QuickPreviewController _quickPreview;
+    private readonly DragDropService _dragDrop = null!;
+    private readonly ItemContextMenuBuilder _itemMenus = null!;
+    private MarqueeSelection[] _marquee = [];
+    private readonly FileCommandBar _fileCommands = null!;
+    private readonly PanelFileDragSource _fileDrag = null!;
+    private readonly FavoriteFileMonitor _favoriteMonitor = null!;
+    private readonly QuickPreviewController _quickPreview = null!;
     private readonly List<NavigationState> _history = [];
     private List<FileSystemEntry> _currentItems = [];
     private int _historyIndex = -1;
@@ -50,8 +50,15 @@ public partial class DrivePanelWindow : Window, IEjectParticipant
     private ListSortDirection _sortDirection = ListSortDirection.Ascending;
 
     public DrivePanelWindow(string root, string label, GlobalViewSettings viewSettings, EjectService ejectService,
-        DriveConfig? savedSettings = null)
+        DriveConfig? savedSettings = null) : this(root, label, viewSettings, ejectService, savedSettings, null) { }
+
+    public DrivePanelWindow(PortableDeviceInfo device, IPortableMediaSource source, GlobalViewSettings settings)
+        : this("", device.Name, settings, new EjectService(), null, new(device, source)) { }
+
+    private DrivePanelWindow(string root, string label, GlobalViewSettings viewSettings, EjectService ejectService,
+        DriveConfig? savedSettings, PortablePanelContext? portable)
     {
+        _portable = portable;
         _viewSettings = viewSettings;
         _viewModeOverride = savedSettings?.ViewMode;
         _ejectService = ejectService;
@@ -60,10 +67,13 @@ public partial class DrivePanelWindow : Window, IEjectParticipant
         SourceInitialized += (_, _) => UpdateChromeHeight(System.Windows.Media.VisualTreeHelper.GetDpi(this));
         Loaded += (_, _) => UpdateChromeHeight(System.Windows.Media.VisualTreeHelper.GetDpi(this));
         _placement = new PhysicalWindowPlacement(this, maintainPhysicalBounds: true);
-        _root = EnsureTrailingSeparator(Path.GetFullPath(root));
-        CapacityBar.RootPath = _root;
+        _root = portable is null ? EnsureTrailingSeparator(Path.GetFullPath(root)) : "";
+        if (portable is null) CapacityBar.RootPath = _root;
         Closed += (_, _) => CapacityBar.Dispose();
         _currentPath = _root;
+        _favorites = new FavoriteCollection();
+        PreviewKeyDown += PanelNavigationKeyDown;
+        if (portable is not null) { InitializePortablePanel(); return; }
 
         _preferredVolumeLabel = savedSettings?.PreferredLabel;
         UpdateVolumeLabel(label);
@@ -91,7 +101,6 @@ public partial class DrivePanelWindow : Window, IEjectParticipant
         };
         titleMenu.Items.Add(renameVolume); DriveTitleButton.ContextMenu = titleMenu;
         titleMenu.Opened += (_, _) => renameVolume.Header = Localization.T("볼륨 이름 변경…");
-        _favorites = new FavoriteCollection();
         _dragDrop = new DragDropService(ContentArea, _root, _favorites, destination =>
         {
             _ = CapacityBar.RefreshAsync();
@@ -142,6 +151,7 @@ public partial class DrivePanelWindow : Window, IEjectParticipant
             () => _contentMode == PanelContentMode.Folder ? _currentPath : _contentMode == PanelContentMode.Favorites ? _root : "", RefreshAfterShell,
             [FavoriteItemsList, IconItemsList, DetailsGrid]);
         _itemMenus.FileCommandRequested = _fileCommands.ExecuteAsync;
+        _fileCommands.RenamedPath = RefreshAfterRenameAsync;
         _favoriteMonitor = new FavoriteFileMonitor(_root, _favorites, Dispatcher);
         Loaded += (_, _) => _favoriteMonitor.ReconcileMissing();
         _fileCommands.DeletedPaths = _favoriteMonitor.ConfirmDeleted;
@@ -156,6 +166,7 @@ public partial class DrivePanelWindow : Window, IEjectParticipant
 
     private void RefreshLanguage()
     {
+        if (IsPortable) { RefreshPortableLanguage(); return; }
         var selected = ItemContextMenuBuilder.SelectedTargets(ActiveItemsView).Select(item => item.Path).ToArray();
         RefreshFavoriteRows();
         if (_contentMode != PanelContentMode.Favorites) DetailsGrid.Items.Refresh();
@@ -207,12 +218,24 @@ public partial class DrivePanelWindow : Window, IEjectParticipant
     private void RefreshAfterShell()
     {
         _ = CapacityBar.RefreshAsync();
-        if (_contentMode == PanelContentMode.Search) { _ = SearchDriveAsync(_searchQuery); return; }
+        if (_contentMode == PanelContentMode.Search) { var selected = SelectedIdentities(); _ = SearchDriveAsync(_searchQuery); _searchRestoreSelection = selected; return; }
         var paths = ItemContextMenuBuilder.SelectedTargets(ActiveItemsView).Select(item => item.Path).ToArray();
         if (_contentMode == PanelContentMode.Favorites) RefreshFavoriteRows();
         else if (Directory.Exists(_currentPath)) LoadDirectory(_currentPath);
         else ShowFavorites();
         RestoreSelection(paths);
+    }
+
+    private async Task RefreshAfterRenameAsync(string oldPath, string newPath)
+    {
+        if (Directory.Exists(newPath) && FileCopyService.IsWithin(_currentPath, oldPath))
+            _currentPath = Path.Combine(newPath, Path.GetRelativePath(oldPath, _currentPath));
+        _favorites.RenameTree(oldPath, newPath);
+        if (_contentMode == PanelContentMode.Search)
+        {
+            var work = SearchDriveAsync(_searchQuery); _searchRestoreSelection = [newPath]; await work;
+        }
+        else { RefreshAfterShell(); RestoreSelection([newPath]); }
     }
 
     public DriveConfig CaptureSettings(string label) => new()
@@ -238,7 +261,7 @@ public partial class DrivePanelWindow : Window, IEjectParticipant
 
     public void ApplyGlobalViewSettings()
     {
-        var selectedPaths = ItemContextMenuBuilder.SelectedTargets(ActiveItemsView).Select(item => item.Path).ToArray();
+        var selectedPaths = SelectedIdentities();
         Resources["IconGlyphSize"] = _viewSettings.IconSize;
         Resources["ShowFilePreviews"] = _viewSettings.ShowPreviews;
         // The wrap slot, not just its glyph, must shrink/grow with the shared icon size.
@@ -251,6 +274,7 @@ public partial class DrivePanelWindow : Window, IEjectParticipant
         var hiddenSettingChanged = _appliedShowHiddenItems != _viewSettings.ShowHiddenItems;
         _appliedShowHiddenItems = _viewSettings.ShowHiddenItems;
 
+        if (IsPortable) { ApplyViewVisibility(); RestoreSelection(selectedPaths); UpdatePortableControls(); return; }
         if (_contentMode == PanelContentMode.Folder)
         {
             if (hiddenSettingChanged)
@@ -269,6 +293,8 @@ public partial class DrivePanelWindow : Window, IEjectParticipant
 
     private bool ShowFavorites(bool addToHistory = true)
     {
+        if (IsPortable) { _ = NavigatePortableAsync(PortableMediaPolicy.RootId, _portable!.Device.Name, [], addToHistory); return true; }
+        _fileDrag?.Selection.Reset();
         StopSearch(true);
         _favoriteMonitor?.ReconcileMissing();
         _contentMode = PanelContentMode.Favorites;
@@ -287,6 +313,7 @@ public partial class DrivePanelWindow : Window, IEjectParticipant
 
     private bool NavigateTo(string path, bool addToHistory = true)
     {
+        if (IsPortable) return false; // Object IDs never enter filesystem navigation.
         var fullPath = Path.GetFullPath(path);
         if (!IsWithinDrive(fullPath) || !Directory.Exists(fullPath) || !LoadDirectory(fullPath))
         {
@@ -294,6 +321,7 @@ public partial class DrivePanelWindow : Window, IEjectParticipant
         }
 
         _contentMode = PanelContentMode.Folder;
+        _fileDrag?.Selection.Reset();
         StopSearch(true);
         _currentPath = fullPath;
         ApplyViewVisibility();
@@ -331,6 +359,7 @@ public partial class DrivePanelWindow : Window, IEjectParticipant
 
     private bool LoadDirectory(string path)
     {
+        if (IsPortable) return false;
         try
         {
             _currentItems = new DirectoryInfo(path).EnumerateFileSystemInfos("*", new EnumerationOptions
@@ -364,6 +393,7 @@ public partial class DrivePanelWindow : Window, IEjectParticipant
 
     private void UpdateFavoriteBadges()
     {
+        if (IsPortable) return;
         var favorites = _favorites.Items.Select(item => Path.TrimEndingDirectorySeparator(Path.GetFullPath(item.Path))).ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var item in _currentItems) item.IsFavorite = favorites.Contains(Path.TrimEndingDirectorySeparator(Path.GetFullPath(item.FullPath)));
     }
@@ -373,6 +403,7 @@ public partial class DrivePanelWindow : Window, IEjectParticipant
         var direction = _sortDirection == ListSortDirection.Ascending ? 1 : -1;
         _currentItems.Sort((left, right) =>
         {
+            if (IsPortable) return PortableMediaOrdering.Compare(left, right, _sortProperty, _sortDirection);
             var folderOrder = right.IsDirectory.CompareTo(left.IsDirectory);
             if (folderOrder != 0)
             {
@@ -381,7 +412,7 @@ public partial class DrivePanelWindow : Window, IEjectParticipant
 
             var comparison = _sortProperty switch
             {
-                nameof(FileSystemEntry.ModifiedDate) => left.ModifiedDate.CompareTo(right.ModifiedDate),
+                nameof(FileSystemEntry.ModifiedDate) => Nullable.Compare(left.ModifiedDate, right.ModifiedDate),
                 nameof(FileSystemEntry.Size) => Nullable.Compare(left.Size, right.Size),
                 nameof(FileSystemEntry.Type) => StringComparer.CurrentCultureIgnoreCase.Compare(left.Type, right.Type),
                 _ => StringComparer.CurrentCultureIgnoreCase.Compare(left.Name, right.Name)
@@ -390,6 +421,20 @@ public partial class DrivePanelWindow : Window, IEjectParticipant
         });
 
         var visibleItems = _currentItems.ToList();
+        if (IsPortable)
+        {
+            if (visibleItems.Count == 0) _portableVisible.Clear();
+            for (var i = 0; i < visibleItems.Count; i++)
+            {
+                if (i < _portableVisible.Count && ReferenceEquals(_portableVisible[i], visibleItems[i])) continue;
+                var existing = _portableVisible.IndexOf(visibleItems[i]);
+                if (existing >= 0) _portableVisible.Move(existing, i); else _portableVisible.Insert(i, visibleItems[i]);
+            }
+            while (_portableVisible.Count > visibleItems.Count) _portableVisible.RemoveAt(_portableVisible.Count - 1);
+            if (!ReferenceEquals(IconItemsList.ItemsSource, _portableVisible)) IconItemsList.ItemsSource = _portableVisible;
+            if (!ReferenceEquals(DetailsGrid.ItemsSource, _portableVisible)) DetailsGrid.ItemsSource = _portableVisible;
+            return;
+        }
         IconItemsList.ItemsSource = visibleItems;
         if (_contentMode != PanelContentMode.Favorites) DetailsGrid.ItemsSource = visibleItems;
     }
@@ -412,6 +457,7 @@ public partial class DrivePanelWindow : Window, IEjectParticipant
         ViewModeIcon.Kind = _isDetailsView ? "List" : "Grid";
         ViewModeButton.ToolTip = _isDetailsView ? Localization.T("현재: 상세 보기 — 클릭하면 이 패널 아이콘 보기") : Localization.T("현재: 아이콘 보기 — 클릭하면 이 패널 상세 보기");
         UpdateEmptyFavoritesMessage();
+        if (IsPortable) { SearchLocationColumn.Visibility = Visibility.Collapsed; HomeButton.ToolTip = Localization.T("기기 홈"); }
         LayoutMetricsChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -508,6 +554,7 @@ public partial class DrivePanelWindow : Window, IEjectParticipant
 
     private void UpdateNavigationButtons()
     {
+        if (IsPortable) { UpdatePortableControls(); return; }
         _fileCommands?.RefreshState();
         BackButton.IsEnabled = _contentMode == PanelContentMode.Search || _historyIndex > 0;
         ForwardButton.IsEnabled = _contentMode != PanelContentMode.Search && _historyIndex >= 0 && _historyIndex < _history.Count - 1;
@@ -516,6 +563,7 @@ public partial class DrivePanelWindow : Window, IEjectParticipant
 
     private void FavoriteItemsList_OnSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
+        if (PanelItemSelection.IsUpdating) return;
         if (_contentMode == PanelContentMode.Favorites)
         {
             ShowFavoriteAddress(GetSelectedFavorite());
@@ -524,6 +572,7 @@ public partial class DrivePanelWindow : Window, IEjectParticipant
 
     private void FavoriteItemsList_OnMouseDoubleClick(object sender, MouseButtonEventArgs e)
     {
+        if (IsInlineRenaming) { e.Handled = true; return; }
         if (DragDropService.FindTarget(e.OriginalSource as DependencyObject).Container?.DataContext is FavoriteItem favorite)
             OpenFavorite(favorite);
     }
@@ -556,6 +605,7 @@ public partial class DrivePanelWindow : Window, IEjectParticipant
 
     private void Items_OnMouseDoubleClick(object sender, MouseButtonEventArgs e)
     {
+        if (IsInlineRenaming) { e.Handled = true; return; }
         if (_contentMode == PanelContentMode.Favorites)
         {
             if (DragDropService.FindTarget(e.OriginalSource as DependencyObject).Container?.DataContext is FavoriteDetailsRow row)
@@ -577,6 +627,7 @@ public partial class DrivePanelWindow : Window, IEjectParticipant
 
     private void OpenEntry(FileSystemEntry entry)
     {
+        if (entry.PortableItem is { } media) { _ = OpenPortableAsync(media); return; }
         if (entry.IsDirectory)
         {
             NavigateTo(entry.FullPath);
@@ -601,6 +652,8 @@ public partial class DrivePanelWindow : Window, IEjectParticipant
 
     private void Items_OnSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
+        if (PanelItemSelection.IsUpdating) return;
+        if (IsPortable) { UpdatePortableControls(); return; }
         if (_contentMode == PanelContentMode.Favorites) ShowFavoriteAddress(GetSelectedFavorite());
         else
         {
@@ -628,6 +681,7 @@ public partial class DrivePanelWindow : Window, IEjectParticipant
 
     private void BackButton_OnClick(object sender, RoutedEventArgs e)
     {
+        if (IsPortable) { _ = MovePortableHistoryAsync(-1); return; }
         if (_contentMode == PanelContentMode.Search) { ExitSearch(); return; }
         if (_historyIndex <= 0)
         {
@@ -644,6 +698,7 @@ public partial class DrivePanelWindow : Window, IEjectParticipant
 
     private void ForwardButton_OnClick(object sender, RoutedEventArgs e)
     {
+        if (IsPortable) { _ = MovePortableHistoryAsync(1); return; }
         if (_historyIndex >= _history.Count - 1)
         {
             return;
@@ -659,6 +714,7 @@ public partial class DrivePanelWindow : Window, IEjectParticipant
 
     private void UpButton_OnClick(object sender, RoutedEventArgs e)
     {
+        if (IsPortable) { _ = PortableUpAsync(); return; }
         if (_contentMode != PanelContentMode.Folder)
         {
             return;
@@ -678,15 +734,39 @@ public partial class DrivePanelWindow : Window, IEjectParticipant
 
     private void RestoreSelection(IEnumerable<string> paths)
     {
-        var wanted = paths.ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var selected = ItemContextMenuBuilder.SelectedItems(ActiveItemsView);
-        selected.Clear();
-        foreach (var item in ActiveItemsView.Items.Cast<object>())
-            if (ItemMenuTarget.FromItem(item) is { } target && wanted.Contains(target.Path)) selected.Add(item);
+        var wanted = paths.ToHashSet(IsPortable ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase);
+        PanelItemSelection.Apply(ActiveItemsView, ActiveItemsView.Items.Cast<object>()
+            .Where(item => PanelItemSelection.Identity(item) is { } identity && wanted.Contains(identity)));
     }
+    private string[] SelectedIdentities() => ItemContextMenuBuilder.SelectedItems(ActiveItemsView).Cast<object>()
+        .Select(item => item is FileSystemEntry entry ? entry.Identity : ItemMenuTarget.FromItem(item)?.Path).OfType<string>().ToArray();
+
+    private void PanelNavigationKeyDown(object sender, KeyEventArgs e)
+    {
+        if (IsInlineRenaming) return;
+        if (e.Handled || e.IsRepeat || Keyboard.FocusedElement is System.Windows.Controls.Primitives.TextBoxBase or PasswordBox) return;
+        var key = e.Key == Key.System ? e.SystemKey : e.Key;
+        var modifiers = Keyboard.Modifiers;
+        if (key == Key.Enter && modifiers == ModifierKeys.None && ActiveItemsView.IsKeyboardFocusWithin)
+        {
+            if (ActiveItemsView.SelectedItem is FileSystemEntry entry) { e.Handled = true; OpenEntry(entry); }
+            return;
+        }
+        var button = (key, modifiers) switch
+        {
+            (Key.Back, ModifierKeys.None) or (Key.Left, ModifierKeys.Alt) => BackButton,
+            (Key.Right, ModifierKeys.Alt) => ForwardButton,
+            (Key.Up, ModifierKeys.Alt) => UpButton,
+            _ => null
+        };
+        if (button is not null) { e.Handled = true; if (button.IsEnabled) button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); }
+    }
+
+    internal bool IsInlineRenaming => _fileCommands?.InlineRename.IsEditing == true;
 
     private void AddFavoritesButton_OnClick(object sender, RoutedEventArgs e)
     {
+        if (IsPortable) return;
         using var update = _favorites.BeginUpdate();
         var selected = ItemContextMenuBuilder.SelectedTargets(ActiveItemsView);
         if (selected.Count == 0 && _contentMode == PanelContentMode.Folder)
@@ -696,9 +776,10 @@ public partial class DrivePanelWindow : Window, IEjectParticipant
                 _favorites.Add(target.Path, target.IsDirectory);
     }
 
-    private void DriveTitleButton_OnClick(object sender, RoutedEventArgs e) => NavigateTo(_root);
+    private void DriveTitleButton_OnClick(object sender, RoutedEventArgs e) { if (IsPortable) ShowFavorites(); else NavigateTo(_root); }
     private async void EjectButton_OnClick(object sender, RoutedEventArgs e)
     {
+        if (IsPortable) return;
         if (_isEjecting) return;
         _isEjecting = true;
         try
@@ -723,6 +804,7 @@ public partial class DrivePanelWindow : Window, IEjectParticipant
 
     public async Task PrepareForShutdownAsync()
     {
+        if (IsPortable) { await PreparePortableShutdownAsync(); return; }
         _searchRequest?.Cancel();
         await Task.WhenAll(_searchTasks.ToArray());
         await _quickPreview.CloseAsync();
@@ -762,7 +844,9 @@ public partial class DrivePanelWindow : Window, IEjectParticipant
             column.SortDirection = null;
         }
         e.Column.SortDirection = _sortDirection;
+        var selected = SelectedIdentities();
         ApplySort();
+        RestoreSelection(selected);
         SettingsChanged?.Invoke(this, EventArgs.Empty);
     }
 

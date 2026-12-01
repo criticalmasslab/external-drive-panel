@@ -10,6 +10,7 @@ public partial class DrivePanelWindow
     private readonly HashSet<Task> _searchTasks = [];
     private NavigationState? _searchReturn;
     private string _searchQuery = "";
+    private string[] _searchRestoreSelection = [];
     private DriveSearchSnapshot? _lastSearchSnapshot;
     private int _searchVersion;
     private bool _searchRunning, _searchEditing, _searchClosed;
@@ -30,9 +31,12 @@ public partial class DrivePanelWindow
 
     public Task SearchDriveAsync(string query)
     {
+        if (IsPortable) return SearchPortableAsync(query);
         if (_searchClosed) return Task.CompletedTask;
+        _searchRestoreSelection = [];
         query = query.Trim();
         if (query.Length == 0) { ExitSearch(); return Task.CompletedTask; }
+        _fileDrag?.Selection.Reset();
         var previous = _contentMode == PanelContentMode.Search ? _searchReturn : new NavigationState(_contentMode, _currentPath);
         StopSearch(false);
         _searchReturn = previous; _searchQuery = query; _lastSearchSnapshot = null;
@@ -93,6 +97,8 @@ public partial class DrivePanelWindow
             var selected = ItemContextMenuBuilder.SelectedTargets(ActiveItemsView).Select(item => item.Path).ToArray();
             _currentItems = snapshot.Items.ToList(); UpdateFavoriteBadges(); ApplySort(); RestoreSelection(selected);
         }
+        if (_searchRestoreSelection.Length > 0) RestoreSelection(_searchRestoreSelection);
+        if (!running) _searchRestoreSelection = [];
         SearchStatusText.Text = Localization.Format("{0}{1:N0}개 결과", (running ? Localization.T("검색 중 · ") : Localization.T("검색 완료 · ")), _currentItems.Count)
             + (snapshot.Limited ? Localization.T(" · 5,000개까지만 표시합니다. 검색어를 좁혀주세요.") : Localization.Format(" · {0:N0}개 확인", snapshot.Examined))
             + (snapshot.Skipped > 0 ? Localization.T(" · 일부 경로 건너뜀") : "");
@@ -103,7 +109,7 @@ public partial class DrivePanelWindow
     {
         // Include the measured status row, including wrapping after width/DPI changes.
         // App coalesces these notifications; no extra scan or polling is needed.
-        if (e.HeightChanged && _contentMode == PanelContentMode.Search)
+        if (e.HeightChanged && (IsPortable || _contentMode == PanelContentMode.Search))
             LayoutMetricsChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -122,6 +128,7 @@ public partial class DrivePanelWindow
 
     private void ExitSearch()
     {
+        if (IsPortable) { _ = RefreshPortableAsync(); return; }
         var previous = _searchReturn;
         var wasSearch = _contentMode == PanelContentMode.Search;
         StopSearch(true); _searchReturn = null;
@@ -132,7 +139,8 @@ public partial class DrivePanelWindow
 
     private async void Search_OnClick(object sender, RoutedEventArgs e) => await SearchDriveAsync(SearchTextBox.Text);
     private void SearchClear_OnClick(object sender, RoutedEventArgs e) => ExitSearch();
-    private void SearchStop_OnClick(object sender, RoutedEventArgs e) => _searchRequest?.Cancel();
+    private void SearchStop_OnClick(object sender, RoutedEventArgs e)
+    { if (IsPortable) { _portableBrowse?.Cancel(); _portableWork?.Cancel(); } else _searchRequest?.Cancel(); }
     private void SearchText_OnChanged(object sender, TextChangedEventArgs e)
     {
         if (SearchClearButton is null) return;

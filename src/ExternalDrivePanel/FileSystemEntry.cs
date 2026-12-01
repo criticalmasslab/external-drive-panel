@@ -12,7 +12,7 @@ public sealed class FileSystemEntry : INotifyPropertyChanged
         internal set { if (_isFavorite == value) return; _isFavorite = value; PropertyChanged?.Invoke(this, new(nameof(IsFavorite))); }
     }
     public event PropertyChangedEventHandler? PropertyChanged;
-    private FileSystemEntry(string fullPath, string name, bool isDirectory, DateTime modifiedDate, long? size)
+    private FileSystemEntry(string fullPath, string name, bool isDirectory, DateTime? modifiedDate, long? size)
     {
         FullPath = fullPath;
         Name = name;
@@ -22,10 +22,14 @@ public sealed class FileSystemEntry : INotifyPropertyChanged
     }
 
     public string FullPath { get; }
-    public string DirectoryPath => Path.GetDirectoryName(FullPath) ?? FullPath;
+    public string DirectoryPath => PortableItem is null ? Path.GetDirectoryName(FullPath) ?? FullPath : "";
     public string Name { get; }
     public bool IsDirectory { get; }
-    public DateTime ModifiedDate { get; }
+    public DateTime? ModifiedDate { get; }
+    public PortableMediaItem? PortableItem { get; private init; }
+    public string Identity => PortableItem is { } item ? item.DeviceId + "\0" + item.Id : FullPath;
+    public static FileSystemEntry FromPortable(PortableMediaItem item) =>
+        new("", item.Name, item.IsFolder, item.DeviceDate, item.Size) { PortableItem = item };
     public long? Size { get; }
     public string Icon => IsDirectory ? "📁" : "📄";
     public string DisplayName => $"{Icon} {Name}";

@@ -5,7 +5,7 @@ public enum ResizeEdges { None = 0, Left = 1, Right = 2, Top = 4, Bottom = 8 }
 public sealed record LayoutResizeHit(ResizeEdges Edges, int Boundary = -1);
 public sealed record LayoutResizeGesture(LayoutResizeHit Hit, double X, double Y, LayoutRect Cell, double[] Weights, int Revision);
 
-/// <summary>Session-only geometry in physical desktop pixels. Zone Apply explicitly resets it.</summary>
+/// <summary>Physical desktop geometry; fixed-mode device shares may be supplied by the saved configuration.</summary>
 public sealed class PanelLayoutState
 {
     // Keep the prior usable content allowance after adding the 24px capacity row.
@@ -16,6 +16,9 @@ public sealed class PanelLayoutState
     private FavoriteLayoutProfile[]? _favoriteProfiles;
     private bool _responsive = true;
     private int _revision;
+    private string[] _fixedKeys = [];
+    private IDictionary<string, double>? _fixedSizes;
+    private readonly FixedPanelSizeProfiles _localFixed = new(), _transientFixed = new();
     public LayoutRect Cell { get; private set; } = new(0, 0, 480, 800);
     public SplitDirection Direction => _direction;
     private double _footerHeight;
@@ -32,22 +35,71 @@ public sealed class PanelLayoutState
 
     public void ResetDistribution() { _favoriteProfiles = null; _weights = []; _revision++; }
 
-    public void Configure(LayoutRect cell, IReadOnlyList<FavoriteLayoutProfile> profiles, SplitDirection direction, bool responsive = true)
+    public void Configure(LayoutRect cell, IReadOnlyList<FavoriteLayoutProfile> profiles, SplitDirection direction, bool responsive = true,
+        IReadOnlyList<string>? identities = null, IDictionary<string, double>? fixedSizes = null)
     {
-        var changed = _defaultCell != cell || _direction != direction || _responsive != responsive || _weights.Length != profiles.Count
+        var keys = identities?.ToArray() ?? Enumerable.Range(0, profiles.Count).Select(i => "session:" + i).ToArray();
+        if (keys.Length != profiles.Count || keys.Distinct(StringComparer.Ordinal).Count() != keys.Length) throw new ArgumentException("Unique panel identities are required.");
+        var modeChanged = _responsive != responsive;
+        var changed = _defaultCell != cell || _direction != direction || modeChanged || _weights.Length != profiles.Count
             || (responsive && (_favoriteProfiles is null || !_favoriteProfiles.SequenceEqual(profiles)));
+        if (!responsive && !_fixedKeys.SequenceEqual(keys)) changed = true;
         Configure(cell, profiles.Count, direction);
-        if (!changed) return;
-        _favoriteProfiles = profiles.ToArray();
         _responsive = responsive;
         if (!responsive)
+        {
+            _fixedKeys = keys; _fixedSizes = fixedSizes ?? _localFixed.For(direction);
+            var raw = keys.Select(key => ReadFixed(key)).ToArray();
+            var known = raw.Where(value => value > 0).ToArray(); var defaultShare = known.Length > 0 ? known.Average() : 1;
+            var extent = direction == SplitDirection.Horizontal ? Cell.Width : Math.Max(1, Cell.Height - ContentHeader);
+            _weights = FitMinimum(raw.Select(value => value > 0 ? value : defaultShare).ToArray(),
+                (direction == SplitDirection.Horizontal ? 300 : MinimumPanelHeight) / Math.Max(1, extent));
+            if (changed) _revision++;
+            return;
+        }
+        _fixedSizes = null; _fixedKeys = [];
+        if (!changed) return;
+        _favoriteProfiles = profiles.ToArray();
+        if (modeChanged && direction == SplitDirection.Horizontal)
             _weights = Enumerable.Repeat(1.0 / Math.Max(1, profiles.Count), profiles.Count).ToArray();
-        else if (direction == SplitDirection.Vertical && profiles.Count > 0)
+        if (direction == SplitDirection.Vertical && profiles.Count > 0)
         {
             var extent = Math.Max(1, Cell.Height - ContentHeader);
             _weights = FavoritePanelLayout.Weights(Cell.Width, extent, profiles);
         }
         _revision++;
+    }
+
+    private double ReadFixed(string key) => _fixedSizes?.TryGetValue(key, out var saved) == true ? saved
+        : _transientFixed.For(_direction).GetValueOrDefault(key);
+    private void SaveFixed()
+    {
+        if (_responsive || _fixedSizes is null || _fixedKeys.Length != _weights.Length) return;
+        var known = _fixedKeys.Select(ReadFixed).Where(value => value > 0).ToArray();
+        var scale = known.Sum() + (_fixedKeys.Length - known.Length) * (known.Length > 0 ? known.Average() : 1);
+        for (var i = 0; i < _fixedKeys.Length; i++)
+        {
+            var key = _fixedKeys[i];
+            var target = key.StartsWith("session:", StringComparison.Ordinal) ? _transientFixed.For(_direction) : _fixedSizes;
+            if (!target.ContainsKey(key) && target.Count >= 128) target.Remove(target.Keys.First());
+            target[key] = _weights[i] * scale;
+        }
+    }
+    public void ResetFixedSizes()
+    { _fixedSizes?.Clear(); _transientFixed.For(_direction).Clear(); _weights = []; _revision++; }
+    private static double[] FitMinimum(double[] raw, double minimum)
+    {
+        if (raw.Length == 0) return [];
+        minimum = Math.Min(minimum, 1.0 / raw.Length); var result = new double[raw.Length];
+        var free = Enumerable.Range(0, raw.Length).ToHashSet(); var remaining = 1.0;
+        while (free.Count > 0)
+        {
+            var total = free.Sum(i => raw[i]);
+            var small = free.Where(i => remaining * raw[i] / total < minimum - 1e-12).ToArray();
+            if (small.Length == 0) { foreach (var i in free) result[i] = remaining * raw[i] / total; break; }
+            foreach (var i in small) { result[i] = minimum; remaining -= minimum; free.Remove(i); }
+        }
+        return result;
     }
 
     public void Configure(LayoutRect cell, int count, SplitDirection direction)
@@ -95,7 +147,6 @@ public sealed class PanelLayoutState
         if (Math.Abs(y - Cell.Y) <= grip) edges |= ResizeEdges.Top;
         else if (Math.Abs(y - Cell.Y - Cell.Height) <= grip) edges |= ResizeEdges.Bottom;
         if (edges != ResizeEdges.None) return new(edges);
-        if (!_responsive) return null; // Equal/fixed mode only permits resizing the whole group.
         var panels = Panels();
         for (var i = 0; i + 1 < panels.Count; i++)
         {
@@ -118,7 +169,6 @@ public sealed class PanelLayoutState
         _weights = (double[])gesture.Weights.Clone();
         if (gesture.Hit.Boundary >= 0)
         {
-            if (!_responsive) return;
             var i = gesture.Hit.Boundary;
             if (i + 1 >= _weights.Length) return;
             var extent = _direction == SplitDirection.Horizontal ? original.Width : Math.Max(1, original.Height - ContentHeader);
@@ -126,6 +176,7 @@ public sealed class PanelLayoutState
             var delta = Math.Clamp((_direction == SplitDirection.Horizontal ? dx : dy) / extent,
                 minimum - _weights[i], _weights[i + 1] - minimum);
             _weights[i] += delta; _weights[i + 1] -= delta;
+            SaveFixed();
             return;
         }
         var edges = gesture.Hit.Edges;

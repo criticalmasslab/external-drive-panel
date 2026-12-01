@@ -99,6 +99,14 @@ public sealed class DragDropService : IDisposable
         FrameworkElement? highlight = null;
         try
         {
+            if (PortableDragSession.FromData(e.Data) is not null)
+            {
+                var portableHit = FindTarget(e.OriginalSource as DependencyObject);
+                var destination = PanelTransferPolicy.Destination(_root, _currentFolder(), portableHit.Target);
+                if ((e.AllowedEffects & DragDropEffects.Copy) != 0 && destination is not null && Directory.Exists(destination) && FileCopyService.IsWithin(destination, _root))
+                { e.Effects = DragDropEffects.Copy; if (portableHit.Target?.IsDirectory == true) highlight = portableHit.Container; }
+                return;
+            }
             var paths = Paths(e.Data);
             if (paths.Length == 0) return;
             var hit = FindTarget(e.OriginalSource as DependencyObject);
@@ -136,6 +144,16 @@ public sealed class DragDropService : IDisposable
         if (_busy || _disposed) return;
         try
         {
+            if (PortableDragSession.FromData(e.Data) is { } portable)
+            {
+                var hit = FindTarget(e.OriginalSource as DependencyObject);
+                var destination = PanelTransferPolicy.Destination(_root, _currentFolder(), hit.Target);
+                if ((e.AllowedEffects & DragDropEffects.Copy) == 0 || destination is null || !Directory.Exists(destination) || !FileCopyService.IsWithin(destination, _root)) return;
+                e.Effects = DragDropEffects.Copy; _busy = true;
+                try { await portable.CopyToPanelAsync(destination, _lifetime.Token); }
+                finally { _busy = false; if (!_disposed) _refresh(destination); }
+                return;
+            }
             var paths = Paths(e.Data);
             var target = FindTarget(e.OriginalSource as DependencyObject).Target;
             if (PanelFileDragSource.Session(e.Data) is { } session)

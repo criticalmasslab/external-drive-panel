@@ -35,7 +35,7 @@ if (args.Length == 2 && args[0] is "--feed" or "--github")
     try
     {
         var packages = Directory.CreateDirectory(Path.Combine(root, "packages")).FullName;
-        var locator = new TestVelopackLocator("ExternalDrivePanel", "0.9.0", packages, root, root,
+        var locator = new TestVelopackLocator("ExternalDrivePanel", "1.0.9", packages, root, root,
             Path.Combine(root, "Update.exe"), "win");
         var manager = args[0] == "--github"
             ? new UpdateManager(new GithubSource(args[1], null, false), locator: locator)
