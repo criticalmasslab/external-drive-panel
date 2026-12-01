@@ -4,7 +4,7 @@ $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $published = Join-Path $repo 'src\ExternalDrivePanel\bin\publish-latest'
 $release = Join-Path $repo "dist\releases\$Version"
 $exe = Get-Item -LiteralPath (Join-Path $published 'ExternalDrivePanel.exe')
-if ($exe.VersionInfo.FileVersion -ne "$Version.0" -or $exe.VersionInfo.ProductVersion -ne $Version) { throw 'Executable version mismatch.' }
+if ($exe.VersionInfo.FileVersion -ne "$Version.0" -or ($exe.VersionInfo.ProductVersion -split '\+', 2)[0] -ne $Version) { throw 'Executable version mismatch.' }
 $binary = [IO.BinaryReader]::new([IO.File]::OpenRead($exe.FullName))
 try {
     $binary.BaseStream.Position = 0x3c
