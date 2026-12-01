@@ -15,7 +15,7 @@ try {
 $files = @(Get-ChildItem -LiteralPath $published -Recurse -File)
 foreach ($file in $files) {
     $relative = [IO.Path]::GetRelativePath($published, $file.FullName)
-    if ($relative -notmatch '^(ExternalDrivePanel\.exe|README\.txt|LICENSE\.txt|THIRD-PARTY-NOTICES\.txt|licenses[\\/][^\\/]+)$') { throw "Unexpected package content: $relative" }
+    if ($relative -notmatch '^(ExternalDrivePanel\.exe|README\.txt|LICENSE\.txt|THIRD-PARTY-NOTICES\.txt|D3DCompiler_47_cor3\.dll|PenImc_cor3\.dll|PresentationNative_cor3\.dll|vcruntime140_cor3\.dll|wpfgfx_cor3\.dll|licenses[\\/][^\\/]+)$') { throw "Unexpected package content: $relative" }
 }
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $package = Join-Path $release "ExternalDrivePanel-$Version-full.nupkg"
